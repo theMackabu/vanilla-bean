@@ -1,0 +1,32 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { parseHTML } from 'linkedom';
+import { makeCtx } from '../src/core/ctx.ts';
+import { For, Fragment, __dyn, h, withCursor } from '../src/core/dom.ts';
+import { createOwner, derived, dispose, effect, flushSync, isTransitioning, makeSignal,
+  onCleanup, runWithOwner, startTransition, useTransition } from '../src/core/reactive.ts';
+
+function context() {
+  const { document, Node } = parseHTML('<html><head></head><body></body></html>');
+  return makeCtx(document, Node);
+}
+
+test('nested effects release their previous branch on rerun and disposal', () => {
+  const ctx = context();
+  const branch = makeSignal(true), number = makeSignal(1);
+  const doubled = derived(ctx, () => number(ctx) * 2);
+  const seen = [];
+  const root = effect(ctx, () => {
+    if (branch(ctx)) effect(ctx, () => seen.push(doubled()));
+  });
+  branch(ctx, false);
+  flushSync();
+  number(ctx, 2);
+  flushSync();
+  branch(ctx, true);
+  flushSync();
+  dispose(root);
+  number(ctx, 3);
+  flushSync();
+  assert.deepEqual(seen, [2, 4]);
+});

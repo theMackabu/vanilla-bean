@@ -190,6 +190,7 @@ export function effect(ctxOrFn: Ctx | (() => unknown), fn?: () => unknown): Effe
         if (ctx.boundary && ctx.boundary.pending) ctx.boundary.pending(ctx, ctx.boundary.pending(ctx) + 1);
         return;
       }
+      disposeChildren(eff);
       runCleanups(eff);
       cleanup(eff);
       ctx.listeners.push(eff);
@@ -264,6 +265,7 @@ export function derived<T>(ctx: Ctx, fn: () => T): () => T {
   if (parent) parent.children.add(computed);
 
   const recompute = (): T => {
+    disposeChildren(computed);
     runCleanups(computed);
     cleanup(computed);
     ctx.listeners.push(computed);

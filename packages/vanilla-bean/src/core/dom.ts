@@ -1,4 +1,4 @@
-import { effect, disposeChildren, trackServer } from "./reactive.ts";
+import { effect, trackServer } from "./reactive.ts";
 import { __formAction } from "./actions.ts";
 import type { Ctx } from "./ctx.ts";
 
@@ -250,8 +250,7 @@ function insertDynamic(ctx: Ctx, parent: Node, thunk: Thunk): void {
     parent.appendChild(anchor);
   }
 
-  let owner: ReturnType<typeof effect>;
-  owner = effect(ctx, () => {
+  effect(ctx, () => {
     let value = thunk();
     if (value && (value as any).__vbsignal) value = (value as any)(ctx);
     if (
@@ -262,7 +261,6 @@ function insertDynamic(ctx: Ctx, parent: Node, thunk: Thunk): void {
       (current[0] as Text).data = String(value);
       return;
     }
-    disposeChildren(owner);
     const frag = ctx.doc.createDocumentFragment();
     appendChild(ctx, frag, value);
     const next = [...frag.childNodes];

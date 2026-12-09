@@ -362,4 +362,5 @@ const runtimeTag = (() => {
 })();
 
 console.log(brand("start", `http://localhost:${PORT}`).replace(/\n$/, "") + c.dim(`  (${runtimeTag})`));
+export { socketRoute };
 export default { fetch, port: PORT, websocket };

@@ -6,7 +6,7 @@ import { spawn, execSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import { build, createServer, loadConfigFromFile, preview } from 'vite';
 import framework from './vite/index.ts';
-import { nodeToRequest, sendResponse } from '../server/node-http.ts';
+import { nodeToRequest, sendResponse, serveSockets } from '../server/node-http.ts';
 import { prerender } from './ssr.ts';
 import { c, brand, assetTable, VERSION } from '../log.ts';
 
@@ -197,7 +197,7 @@ async function serveNode(): Promise<void> {
   const { createServer } = await import('node:http');
   const mod = await import(pathToFileURL(path.join(root, '.vanilla/index.js')).href);
   const { fetch: handler, port } = mod.default;
-  createServer(async (req: any, res: any) => {
+  const server = createServer(async (req: any, res: any) => {
     try {
       const url = new URL(req.url, 'http://' + (req.headers.host || 'localhost'));
       await sendResponse(res, await handler(nodeToRequest(req, url), {}));
@@ -205,7 +205,9 @@ async function serveNode(): Promise<void> {
       res.statusCode = 500;
       res.end(String(e));
     }
-  }).listen(Number(port));
+  });
+  serveSockets(server, mod.socketRoute);
+  server.listen(Number(port));
 }
 
 async function startCmd(site: any): Promise<void> {

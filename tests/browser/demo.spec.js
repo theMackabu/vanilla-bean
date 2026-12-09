@@ -46,3 +46,11 @@ test('login and logout apply cookies across middleware redirects', async ({ page
   await page.getByRole('button', { name: 'log out' }).click();
   await expect(page.getByRole('button', { name: 'log in as ada' })).toBeVisible();
 });
+
+test('the WebSocket route sends a greeting and echoes a message', async ({ page }) => {
+  await page.goto('/demo/ws');
+  await expect(page.locator('main li').first()).toHaveText('connected');
+  await page.getByPlaceholder('say something…').fill('hello');
+  await page.getByRole('button', { name: 'send' }).click();
+  await expect(page.locator('main li').last()).toHaveText('echo: hello');
+});

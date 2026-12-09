@@ -58,22 +58,16 @@ export function addonPackageJson({ selectedPackages, ts }) {
   ].filter(Boolean);
   if (lintCommands.length) scripts.lint = lintCommands.join(' && ');
 
-  const formatCommands = [
-    selectedPackages.has('prettier') && 'prettier --write .',
-    selectedPackages.has('oxfmt') && 'oxfmt --write .',
-    selectedPackages.has('biome') && 'biome format --write .'
-  ].filter(Boolean);
-  const formatCheckCommands = [
-    selectedPackages.has('prettier') && 'prettier --check .',
-    selectedPackages.has('oxfmt') && 'oxfmt --check .',
-    selectedPackages.has('biome') && 'biome format .'
-  ].filter(Boolean);
-  if (formatCommands.length) scripts.format = formatCommands.join(' && ');
-  if (formatCheckCommands.length) scripts['format:check'] = formatCheckCommands.join(' && ');
-
-  if (selectedPackages.has('prettier')) {
-    if (selectedPackages.has('biome')) scripts['format:biome'] = 'biome format --write .';
-    if (selectedPackages.has('oxfmt')) scripts['format:oxfmt'] = 'oxfmt --write .';
+  const formatters = [
+    ['prettier', 'prettier --write .', 'prettier --check .'],
+    ['oxfmt', 'oxfmt --write .', 'oxfmt --check .'],
+    ['biome', 'biome format --write .', 'biome format .']
+  ].filter(([name]) => selectedPackages.has(name));
+  if (formatters.length) {
+    const [, format, check] = formatters[0];
+    scripts.format = format;
+    scripts['format:check'] = check;
+    for (const [name, command] of formatters.slice(1)) scripts['format:' + name] = command;
   }
 
   return { scripts, devDependencies };

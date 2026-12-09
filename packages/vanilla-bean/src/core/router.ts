@@ -30,6 +30,7 @@ type Chain = {
   serverRoute: boolean;
   serverStart: number | null;
   cache: boolean;
+  prerender: boolean;
   params: Record<string, unknown>;
 };
 
@@ -197,6 +198,7 @@ async function loadChain(path: string): Promise<Chain> {
     serverRoute,
     serverStart: serverRoute ? serverStart : null,
     cache,
+    prerender: serverMods.every((mod) => mod?.cache !== false),
     params,
   };
 }
@@ -595,7 +597,7 @@ function swap(ctx: Ctx, chain: Chain, path: string): void {
   ctx.pendingHead = pageHead;
 }
 
-export async function renderRouteToDocument(ctx: Ctx, path: string): Promise<{ cache: boolean }> {
+export async function renderRouteToDocument(ctx: Ctx, path: string): Promise<{ cache: boolean; prerender: boolean }> {
   clearHead(ctx);
 
   const chain = await loadChain(path);
@@ -613,7 +615,7 @@ export async function renderRouteToDocument(ctx: Ctx, path: string): Promise<{ c
   }
 
   flushHead(ctx);
-  return { cache: chain.cache };
+  return { cache: chain.cache, prerender: chain.prerender && !ctx.dynamic };
 }
 
 export function disposeRender(ctx: Ctx): void {

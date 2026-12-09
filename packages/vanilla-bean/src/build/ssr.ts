@@ -29,6 +29,23 @@ export async function renderRouteToHTML(
   return "<!doctype html>\n" + document.documentElement.outerHTML;
 }
 
+export async function renderRoute(fw: any, template: string, request: Request, prerender = false) {
+  const { document, Node } = parseHTML(template);
+  const url = new URL(request.url);
+  const ctx = fw.makeCtx(document, Node, { url, request });
+  const tracker = fw.trackAsync(ctx);
+  try {
+    const result = await fw.renderRouteToDocument(ctx, url.pathname);
+    if (!prerender || result.prerender) await fw.settle(tracker);
+    return { document, headers: ctx.resHeaders, redirect: ctx.redirect, prerender: result.prerender && !ctx.dynamic };
+  } catch (error) {
+    if (!fw.isRedirect(error)) throw error;
+    return { document, headers: ctx.resHeaders, redirect: ctx.redirect ?? (error as any).redirect, prerender: false };
+  } finally {
+    fw.disposeRender(ctx);
+  }
+}
+
 export async function resolveStatics(fw: any, template: string): Promise<string> {
   await fw.preloadAll();
   const statics = await fw.collectStatics();
@@ -197,18 +214,12 @@ export async function prerender({
         );
         continue;
       }
-      let html: string;
-      try {
-        html = await renderRouteToHTML(fw, tmpl, route);
-      } catch (e) {
-        if (fw.isRedirect?.(e)) {
-          console.log(
-            `  ${c.yellow("○")} ${c.dim("ssg")} ${c.bold(route.padEnd(routePad))}  ${c.gray("→ redirect, skipped")}`,
-          );
-          continue;
-        }
-        throw e;
+      const result = await renderRoute(fw, tmpl, new Request(new URL(route, "http://localhost")), true);
+      if (!result.prerender) {
+        console.log(`  ${c.yellow("○")} ${c.dim("ssg")} ${route}  ${c.gray("→ dynamic, skipped")}`);
+        continue;
       }
+      const html = "<!doctype html>\n" + result.document.documentElement.outerHTML;
       const outRoute = route === "/" ? distDir : path.join(distDir, route);
       fs.mkdirSync(outRoute, { recursive: true });
       fs.writeFileSync(path.join(outRoute, "index.html"), html);
@@ -223,7 +234,8 @@ export async function prerender({
     }
 
     const t404 = Date.now();
-    const html404 = await renderRouteToHTML(fw, tmpl, "/404");
+    const fallback = await renderRoute(fw, tmpl, new Request("http://localhost/404"), true);
+    const html404 = "<!doctype html>\n" + fallback.document.documentElement.outerHTML;
     fs.writeFileSync(path.join(distDir, "404.html"), html404);
     console.log(
       `  ${c.green("✓")} ${c.cyan("ssg")} ${c.bold("(not found)".padEnd(routePad))}  ` +

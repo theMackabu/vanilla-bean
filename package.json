@@ -16,6 +16,7 @@
     "typecheck": "ant run -w vanilla-bean typecheck",
     "demo": "ant run -w demo dev",
     "demo:build": "ant run -w demo build",
-    "demo:start": "ant run -w demo start"
+    "demo:start": "ant run -w demo start",
+    "test": "ant run build && node --test packages/*/test/*.test.mjs"
   }
 }

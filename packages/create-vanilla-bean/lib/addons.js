@@ -24,6 +24,7 @@ export function addonPackageJson({ selectedPackages, ts }) {
   const devDependencies = {};
 
   if (selectedPackages.has('tailwind')) {
+    devDependencies.tailwindcss = '^4.0.0';
     devDependencies['@tailwindcss/vite'] = '^4.0.0';
   }
 

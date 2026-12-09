@@ -1,4 +1,4 @@
-import { Head, signal, For } from "vanilla-bean";
+import { Head, signal, For, onCleanup } from "vanilla-bean";
 import { Button } from "../../components/Button.jsx";
 
 export default function WsDemo() {
@@ -8,6 +8,7 @@ export default function WsDemo() {
 
   if (!import.meta.env.SSR) {
     socket = new WebSocket(new URL("/api/echo", location.href));
+    onCleanup(() => socket.close());
     socket.onmessage = (e) => log([...log(), e.data]);
     socket.onclose = () => log([...log(), "● closed"]);
   }

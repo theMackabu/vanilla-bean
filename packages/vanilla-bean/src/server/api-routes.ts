@@ -69,7 +69,13 @@ export function toResponse(r: unknown): Response {
 
 export async function handleApi(request: Request): Promise<Response | null> {
   const url = new URL(request.url);
-  const match = matchApi(url.pathname);
+  let match;
+  try {
+    match = matchApi(url.pathname);
+  } catch (error) {
+    if (error instanceof URIError) return new Response("Invalid URL encoding", { status: 400 });
+    throw error;
+  }
   if (!match) return null;
   const mod = await match.load();
   const handler = mod[request.method] || (request.method === "GET" ? mod.default : null);

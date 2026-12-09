@@ -32,6 +32,14 @@ test('a scaffolded application builds and serves through its production entry po
       return <p>{staticMessage()} {values.join(',')}</p>;
     };
   `);
+  await source('pages/headers.jsx', `
+    import { cookies, setHeader } from 'vanilla-bean';
+    export default function Page() {
+      const jar = cookies();
+      jar.set('one', 'first'); jar.set('two', 'second'); setHeader('x-custom', 'ok');
+      return <p>{jar.get('read') ?? 'absent'}</p>;
+    }
+  `);
   await source('pages/uncached.tsx', `
     'use server';
     export const cache = false;
@@ -53,6 +61,12 @@ test('a scaffolded application builds and serves through its production entry po
       assert.equal(doc.querySelector('p').textContent, 'hello & goodbye 2,4,6,false,1,1,1');
       assert.ok(Object.values(JSON.parse(doc.querySelector('#_vanilla_static').textContent)).includes('hello & goodbye'));
     }
+  });
+  await t.test('multiple cookies survive and unrelated malformed cookie values are isolated', async () => {
+    const res = await request('/headers', { headers: { cookie: 'broken=%; read=one%20two' } });
+    assert.equal(res.headers.getSetCookie().length, 2);
+    assert.equal(res.headers.get('x-custom'), 'ok');
+    assert.equal(parseHTML(await res.text()).document.querySelector('p').textContent, 'one two');
   });
   await t.test('a server page can opt out of caching', async () => {
     for (const expected of ['1', '2']) {

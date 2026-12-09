@@ -154,12 +154,12 @@ export async function prerender({
   root,
   outDir = "dist",
   template,
-  plugins,
+  vite,
 }: {
   root: string;
   outDir?: string;
   template?: string;
-  plugins?: any[];
+  vite?: import("vite").InlineConfig;
 }): Promise<void> {
   const distDir = path.resolve(root, outDir);
   template = template || fs.readFileSync(path.join(distDir, "index.html"), "utf8");
@@ -169,9 +169,9 @@ export async function prerender({
   const server = await createServer({
     root,
     configFile: false,
-    plugins,
+    ...vite,
     appType: "custom",
-    server: { middlewareMode: true },
+    server: { ...vite?.server, middlewareMode: true },
     logLevel: "silent",
   });
 

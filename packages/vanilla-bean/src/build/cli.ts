@@ -91,7 +91,7 @@ async function buildClient(site: any): Promise<void> {
   process.stdout.write(`  ${c.green(c.bold('✓'))} ${c.dim('client built in ' + (Date.now() - t) + 'ms')}\n`);
   fs.mkdirSync(path.join(root, '.vanilla/server'), { recursive: true });
   fs.copyFileSync(path.join(root, '.vanilla/dist/index.html'), path.join(root, '.vanilla/server/shell.html'));
-  await prerender({ root, outDir: '.vanilla/dist', plugins: viteConfig(site).plugins });
+  await prerender({ root, outDir: '.vanilla/dist', vite: viteConfig(site) });
 }
 
 async function buildServer(site: any): Promise<void> {

@@ -176,7 +176,7 @@ export async function prerender({
   });
 
   const started = Date.now();
-  const rows: string[] = [];
+  let count = 0;
   try {
     const fw: any = await server.ssrLoadModule("vanilla-bean");
     fw.installTimerGuard?.("warn");
@@ -216,7 +216,7 @@ export async function prerender({
           `${c.gray("→")} ${c.dim(relOf(route).padEnd(pathPad))}  ` +
           `${c.yellow(kb.padStart(8))} ${c.gray("│")} ${c.gray(ms.padStart(5))}`,
       );
-      rows.push(route);
+      count++;
     }
 
     const t404 = Date.now();
@@ -230,7 +230,7 @@ export async function prerender({
     );
 
     console.log(
-      `\n  ${c.green(c.bold("✓"))} ${c.green(`prerendered ${rows.length} route${rows.length === 1 ? "" : "s"}`)} ` +
+      `\n  ${c.green(c.bold("✓"))} ${c.green(`prerendered ${count} route${count === 1 ? "" : "s"}`)} ` +
         `${c.dim("in " + (Date.now() - started) + "ms")}`,
     );
 

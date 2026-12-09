@@ -14,7 +14,7 @@ import { shimFromLinkedom, SNode } from "./fast-dom.ts";
 
 import {
   preloadAll,
-  collectStatics,
+  setStaticData,
   renderRouteToDocument,
   matchRoute,
   hasAction,
@@ -40,18 +40,13 @@ const shell = fs.readFileSync(fs.existsSync(shellFile) ? shellFile : path.join(D
 await preloadAll();
 await preloadWs();
 
-const template = injectStatics(shell, await collectStatics());
-const baseTemplate = parseHTML(template);
+const baseTemplate = parseHTML(shell);
+const baked = baseTemplate.document.getElementById("_vanilla_static");
+if (baked) setStaticData(JSON.parse(baked.textContent || "{}"));
 const baseShim = shimFromLinkedom(baseTemplate.document);
 
 const cloneDoc = (): any => baseShim.cloneNode(true);
 const docNode: any = SNode;
-
-function injectStatics(html: string, data: Record<string, unknown>): string {
-  if (!data || !Object.keys(data).length) return html;
-  const json = JSON.stringify(data).replace(/</g, "\\u003c");
-  return html.replace("</body>", `<script type="application/json" id="_vanilla_static">${json}</script></body>`);
-}
 
 function withResHeaders(base: Record<string, string>, res: Headers | null): Headers {
   const h = new Headers(base);

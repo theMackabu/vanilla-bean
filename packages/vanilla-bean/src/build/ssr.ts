@@ -181,6 +181,9 @@ export async function prerender({
     const fw: any = await server.ssrLoadModule("vanilla-bean");
     fw.installTimerGuard?.("warn");
     const tmpl = await resolveStatics(fw, template);
+    const shellDir = path.resolve(distDir, "../server");
+    fs.mkdirSync(shellDir, { recursive: true });
+    fs.writeFileSync(path.join(shellDir, "shell.html"), tmpl);
     const routes = Object.keys(fw.routes).sort();
     const relOf = (r: string) => (r === "/" ? "index.html" : path.join(r.replace(/^\//, ""), "index.html"));
     const routePad = Math.max(...routes.map((r) => r.length));

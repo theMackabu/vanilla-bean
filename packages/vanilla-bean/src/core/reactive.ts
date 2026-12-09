@@ -55,10 +55,10 @@ function flushEffects(): void {
     }
   } finally {
     flushing = false;
-  }
-  if (pendingEffects.size) {
-    flushQueued = true;
-    queueMicrotask(flushEffects);
+    if (pendingEffects.size && !flushQueued) {
+      flushQueued = true;
+      queueMicrotask(flushEffects);
+    }
   }
 }
 

@@ -144,7 +144,7 @@ async function renderHtml(key: string, status: number, request: Request): Promis
         send(shell + fillRuntime);
         const settled = await settleCapped(tracker, flush);
         if (!active) return;
-        if (ctx.redirect) send(`<script>location.replace(${JSON.stringify(ctx.redirect.url)})</script>`);
+        if (ctx.redirect) send(`<script>location.replace(${JSON.stringify(ctx.redirect.url).replace(/</g, "\\u003c")})</script>`);
         else flush();
         send(tail);
         if (settled && cacheable && !ctx.dynamic && !ctx.redirect) cachePage(key, chunks.join(""), status);

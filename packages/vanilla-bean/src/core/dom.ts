@@ -218,10 +218,13 @@ function appendChild(ctx: Ctx, parent: Node, child: unknown): void {
       if (n.data.startsWith(s)) {
         const rest = ctx.doc.createTextNode(n.data.slice(s.length));
         n.data = s;
-        parent.insertBefore(rest, n.nextSibling);
+        n.parentNode!.insertBefore(rest, n.nextSibling);
         ctx.cursor = rest;
         return;
       }
+      n.data = s;
+      ctx.cursor = n.nextSibling;
+      return;
     }
     parent.appendChild(ctx.doc.createTextNode(s));
   }

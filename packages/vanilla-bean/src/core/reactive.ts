@@ -291,32 +291,50 @@ export function derived<T>(ctx: Ctx, fn: () => T): () => T {
   };
 }
 
-const transitionCount = makeSignal(0);
+const transitionCounts = new WeakMap<Ctx, Signal<number>>();
+const pendingCounts = new WeakMap<Signal<boolean>, number>();
+
+function transitionCountFor(ctx: Ctx): Signal<number> {
+  const existing = transitionCounts.get(ctx);
+  if (existing) return existing;
+  const count = makeSignal(0);
+  transitionCounts.set(ctx, count);
+  return count;
+}
 
 export function isTransitioning(ctx: Ctx): boolean {
-  return transitionCount(ctx) > 0;
+  return transitionCountFor(ctx)(ctx) > 0;
 }
 
 export function startTransition(ctx: Ctx, fn: () => unknown, pending?: Signal<boolean>): void {
   const promises = new Set<Promise<unknown>>();
   const prev = CURRENT_TX;
   CURRENT_TX = promises;
-  if (pending) pending(ctx, true);
+  const transitionCount = transitionCountFor(ctx);
+  if (pending) {
+    pendingCounts.set(pending, (pendingCounts.get(pending) ?? 0) + 1);
+    pending(ctx, true);
+  }
   transitionCount(ctx, transitionCount(ctx) + 1);
-  let r: unknown;
+  const finish = (): void => {
+    transitionCount(ctx, transitionCount(ctx) - 1);
+    if (pending) {
+      const count = pendingCounts.get(pending)! - 1;
+      pendingCounts.set(pending, count);
+      pending(ctx, count > 0);
+    }
+  };
   try {
-    r = fn();
+    const result = fn();
+    if (result && typeof (result as Promise<unknown>).then === "function") promises.add(result as Promise<unknown>);
     flushSync();
   } finally {
     CURRENT_TX = prev;
+    if (promises.size) {
+      const done = Promise.allSettled(promises).then(finish);
+      prev?.add(done);
+    } else finish();
   }
-  if (r && typeof (r as Promise<unknown>).then === "function") promises.add(r as Promise<unknown>);
-  const finish = (): void => {
-    transitionCount(ctx, transitionCount(ctx) - 1);
-    if (pending) pending(ctx, false);
-  };
-  if (promises.size) Promise.allSettled([...promises]).then(finish);
-  else finish();
 }
 
 export function useTransition(ctx: Ctx): [boolean, (fn: () => unknown) => void] {

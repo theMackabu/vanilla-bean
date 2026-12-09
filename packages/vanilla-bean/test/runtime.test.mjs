@@ -46,3 +46,20 @@ test('nested effects release their previous branch on rerun and disposal', () =>
   flushSync();
   assert.deepEqual(seen, [2, 4]);
 });
+
+test('overlapping transitions stay pending until the last operation settles', async () => {
+  const ctx = context();
+  const [pending, start] = useTransition(ctx);
+  let a, b;
+  start(() => new Promise(resolve => { a = resolve; }));
+  start(() => new Promise(resolve => { b = resolve; }));
+  a();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(pending(ctx), true);
+  assert.equal(isTransitioning(context()), false);
+  b();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(pending(ctx), false);
+  assert.throws(() => startTransition(ctx, () => { throw new Error('interrupted'); }));
+  assert.equal(isTransitioning(ctx), false);
+});

@@ -37,10 +37,14 @@ export function apiRouteMeta(file: string, strip: RegExp): RouteMeta {
   return { file, path: partsToPath(parts), parts };
 }
 
-export const byStatic = (a: RouteMeta, b: RouteMeta): number =>
-  b.parts.filter((p) => typeof p === "string").length - a.parts.filter((p) => typeof p === "string").length ||
-  a.parts.length - b.parts.length ||
-  a.path.localeCompare(b.path);
+const rank = (part: Part): number => typeof part === "string" ? 2 : "param" in part ? 1 : 0;
+function byStatic(a: RouteMeta, b: RouteMeta): number {
+  for (let i = 0; i < Math.min(a.parts.length, b.parts.length); i++) {
+    const order = rank(b.parts[i]) - rank(a.parts[i]);
+    if (order) return order;
+  }
+  return a.parts.length - b.parts.length || a.path.localeCompare(b.path);
+}
 
 function isIndexRoute(file: string): boolean {
   return /\/index(?:\.ws)?\.[jt]sx?$/.test(normalizeFile(file));

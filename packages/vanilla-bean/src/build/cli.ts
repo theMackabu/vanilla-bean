@@ -6,6 +6,7 @@ import { spawn, execSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import { build, createServer, loadConfigFromFile, preview } from 'vite';
 import framework from './vite/index.ts';
+import { nodeToRequest, sendResponse } from '../server/node-http.ts';
 import { prerender } from './ssr.ts';
 import { c, brand, assetTable, VERSION } from '../log.ts';
 
@@ -192,39 +193,14 @@ function launcher(rt: string, port: string): { cmd: string; args: string[] } | n
   }
 }
 
-function nodeToWebRequest(req: any): Promise<Request> {
-  const url = 'http://' + (req.headers.host || 'localhost') + req.url;
-  const headers = new Headers();
-  for (const [k, v] of Object.entries(req.headers)) if (v != null) headers.set(k, Array.isArray(v) ? v.join(',') : (v as string));
-  const method = req.method || 'GET';
-  if (method === 'GET' || method === 'HEAD') return Promise.resolve(new Request(url, { method, headers }));
-  return new Promise(resolve => {
-    const chunks: Buffer[] = [];
-    req.on('data', (ch: Buffer) => chunks.push(ch));
-    req.on('end', () => resolve(new Request(url, { method, headers, body: Buffer.concat(chunks), duplex: 'half' } as any)));
-  });
-}
-
 async function serveNode(): Promise<void> {
   const { createServer } = await import('node:http');
   const mod = await import(pathToFileURL(path.join(root, '.vanilla/index.js')).href);
   const { fetch: handler, port } = mod.default;
   createServer(async (req: any, res: any) => {
     try {
-      const response: Response = await handler(await nodeToWebRequest(req), {});
-      res.statusCode = response.status;
-      response.headers.forEach((v: string, k: string) => res.setHeader(k, v));
-      if (response.body) {
-        const reader = (response.body as ReadableStream<Uint8Array>).getReader();
-        for (;;) {
-          const { done, value } = await reader.read();
-          if (done) break;
-          res.write(value);
-        }
-        res.end();
-      } else {
-        res.end(Buffer.from(await response.arrayBuffer()));
-      }
+      const url = new URL(req.url, 'http://' + (req.headers.host || 'localhost'));
+      await sendResponse(res, await handler(nodeToRequest(req, url), {}));
     } catch (e) {
       res.statusCode = 500;
       res.end(String(e));

@@ -1,4 +1,5 @@
 import path from 'node:path';
+import { nodeToRequest, sendResponse } from '../../server/node-http.ts';
 import { c } from '../../log.ts';
 import { buildShell } from './shell.ts';
 import type { Ctx } from './index.ts';
@@ -37,18 +38,6 @@ function logRequests(server: any): void {
   });
 }
 
-function nodeToRequest(req: any, url: URL): Promise<Request> {
-  const method = req.method || 'GET';
-  const headers = new Headers();
-  for (const [k, v] of Object.entries(req.headers)) if (v != null) headers.set(k, Array.isArray(v) ? v.join(',') : (v as string));
-  if (method === 'GET' || method === 'HEAD') return Promise.resolve(new Request(url.href, { method, headers }));
-  return new Promise(resolve => {
-    const chunks: Buffer[] = [];
-    req.on('data', (ch: Buffer) => chunks.push(ch));
-    req.on('end', () => resolve(new Request(url.href, { method, headers, body: Buffer.concat(chunks), duplex: 'half' } as any)));
-  });
-}
-
 function withResHeaders(base: Record<string, string>, res: Headers | null): Headers {
   const h = new Headers(base);
   if (res) {
@@ -56,12 +45,6 @@ function withResHeaders(base: Record<string, string>, res: Headers | null): Head
     for (const [k, v] of res) if (k !== 'set-cookie') h.set(k, v);
   }
   return h;
-}
-
-async function sendResponse(res: any, web: Response): Promise<void> {
-  res.statusCode = web.status;
-  web.headers.forEach((v: string, k: string) => res.setHeader(k, v));
-  res.end(Buffer.from(await web.arrayBuffer()));
 }
 
 async function readActionArgs(request: Request): Promise<unknown[] | undefined> {
@@ -97,7 +80,7 @@ export function devPlugin(ctx: Ctx): any {
         try {
           const fw = await server.ssrLoadModule('vanilla-bean');
           await fw.preloadAll?.();
-          const request = await nodeToRequest(req, url);
+          const request = nodeToRequest(req, url);
           const id = decodeURIComponent(url.pathname.slice('/_vanilla/actions/'.length));
           const actionCtx = fw.makeCtx(null, null, { url, request });
           const wantsJson =
@@ -144,7 +127,7 @@ export function devPlugin(ctx: Ctx): any {
         try {
           const { handleApi } = await server.ssrLoadModule(ctx.apiRoutesPath);
           const web =
-            (await handleApi(await nodeToRequest(req, url))) ??
+            (await handleApi(nodeToRequest(req, url))) ??
             new Response('{"error":"not found"}', {
               status: 404,
               headers: { 'content-type': 'application/json' }

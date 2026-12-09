@@ -187,7 +187,8 @@ async function loadChain(path: string): Promise<Chain> {
   const serverMods = [...layoutMods, pageMod];
   const serverStart = serverMods.findIndex((mm) => mm && mm.__serverRoute);
   const serverRoute = serverStart !== -1;
-  const cache = layoutMods.every((mm) => mm?.cache !== false) && pageMod?.cache !== false;
+  const cache = !!pageMod && serverMods.every((mod) => mod?.cache !== false) &&
+    (pageMod.cache === true || serverMods.every((mod) => ["client", "static"].includes(mod?.default?.__mode)));
 
   return {
     layouts: layoutMods.map((mm) => mm.default),

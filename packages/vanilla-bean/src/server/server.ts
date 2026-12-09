@@ -1,4 +1,5 @@
 import { handleAction, withResHeaders } from "./action-response.ts";
+import { attachSocket, type SocketRoute } from "./socket.ts";
 import { NAV_MIME, extractNav } from "./nav.ts";
 import { Elysia } from "elysia";
 import { parseHTML } from "linkedom";
@@ -10,7 +11,7 @@ import zlib from "node:zlib";
 import { promisify } from "node:util";
 import { fileURLToPath } from "node:url";
 import { brand, c } from "../log.ts";
-import { handleApi, matchWs, preloadWs } from "./api-routes.ts";
+import { handleApi, socketRoute } from "./api-routes.ts";
 import { fillRuntime, fillChunk, tagBoundaries } from "./streaming.ts";
 import { shimFromLinkedom, SNode } from "./fast-dom.ts";
 
@@ -41,7 +42,6 @@ const shellFile = path.join(here, "server", "shell.html");
 const shell = fs.readFileSync(fs.existsSync(shellFile) ? shellFile : path.join(DIST, "index.html"), "utf8");
 
 await preloadAll();
-await preloadWs();
 
 const baseTemplate = parseHTML(shell);
 const baked = baseTemplate.document.getElementById("_vanilla_static");
@@ -326,28 +326,23 @@ app.get("*", async ({ request }: any) => {
   return new Response(out.stream, { status, headers });
 });
 
-async function fetch(request: Request, env: any): Promise<Response> {
-  const upgrade = request.headers.get("upgrade");
-  if (upgrade && upgrade.toLowerCase() === "websocket") {
-    const url = new URL(request.url);
-    const match = matchWs(url.pathname);
-    if (match && env && typeof env.upgradeWebSocket === "function") {
-      const { socket, response } = env.upgradeWebSocket(request);
-      const ctx = { params: match.params, query: Object.fromEntries(url.searchParams), url, request };
-      const mod = match.module;
-      socket.addEventListener("open", () => mod.open?.(socket, ctx));
-      socket.addEventListener("message", (e: MessageEvent) => mod.message?.(socket, e.data, ctx));
-      socket.addEventListener("close", () => mod.close?.(socket, ctx));
-      socket.addEventListener("error", (e: Event) => mod.error?.(socket, ctx, e));
-      return response;
+async function fetch(request: Request, env: any): Promise<Response | undefined> {
+  if (request.headers.get("upgrade")?.toLowerCase() !== "websocket") {
+    const { pathname } = new URL(request.url);
+    if (pathname === "/api" || pathname.startsWith("/api/")) {
+      return (await handleApi(request)) ?? Response.json({ error: "not found" }, { status: 404 });
     }
-    return new Response("no socket route", { status: 404 });
+    return app.fetch(request);
   }
-  const { pathname } = new URL(request.url);
-  if (pathname === "/api" || pathname.startsWith("/api/")) {
-    return (await handleApi(request)) ?? Response.json({ error: "not found" }, { status: 404 });
+  const route = await socketRoute(request);
+  if (!route) return new Response("no socket route", { status: 404 });
+  const runtime = env?.upgradeWebSocket ? env : (globalThis as any).Deno;
+  if (runtime?.upgradeWebSocket) {
+    const { socket, response } = runtime.upgradeWebSocket(request);
+    attachSocket(socket, route);
+    return response;
   }
-  return app.fetch(request);
+  return new Response("WebSocket upgrade failed", { status: 400 });
 }
 
 const runtimeTag = (() => {

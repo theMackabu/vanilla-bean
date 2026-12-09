@@ -1,7 +1,9 @@
 import { apiRouteMeta, uniqueRoutes, type Part } from "./route-paths.ts";
 
+import type { SocketRoute } from "./socket.ts";
+
 type Loader = () => Promise<any>;
-type Route = { load: Loader; file: string; path: string; parts: Part[]; module?: any };
+type Route = { load: Loader; file: string; path: string; parts: Part[] };
 
 const apiModules = import.meta.glob("/src/api/**/*.{js,jsx,ts,tsx}");
 const wsModules = import.meta.glob("/src/api/**/*.ws.{js,jsx,ts,tsx}");
@@ -13,21 +15,15 @@ const apiTable: Route[] = uniqueRoutes(
 );
 
 const wsTable: Route[] = uniqueRoutes(
-  Object.entries(wsModules).map(([file, load]) => ({ load, module: null, ...apiRouteMeta(file, /\.ws\.[jt]sx?$/) })),
+  Object.entries(wsModules).map(([file, load]) => ({ load, ...apiRouteMeta(file, /\.ws\.[jt]sx?$/) })),
 );
 
-export const apiRoutes = apiTable.map(({ path, file }) => ({ path, file }));
-export const wsRoutes = wsTable.map(({ path, file }) => ({ path, file }));
-
-export async function preloadWs(): Promise<void> {
-  for (const r of wsTable) r.module = await r.load();
-}
-
-export function matchWs(pathname: string): { module: any; params: Record<string, unknown> } | null {
-  const segs = pathname.split("/").filter(Boolean);
-  for (const r of wsTable) {
-    const params = matchParts(r.parts, segs);
-    if (params) return { module: r.module, params };
+export async function socketRoute(request: Request): Promise<SocketRoute | null> {
+  const url = new URL(request.url);
+  const segments = url.pathname.split("/").filter(Boolean);
+  for (const route of wsTable) {
+    const params = matchParts(route.parts, segments);
+    if (params) return { module: await route.load(), ctx: { params, url, query: Object.fromEntries(url.searchParams), request } };
   }
   return null;
 }

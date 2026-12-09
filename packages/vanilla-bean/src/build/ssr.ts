@@ -11,24 +11,6 @@ export function injectStatics(html: string, statics: Record<string, unknown>): s
   return html.replace("</body>", () => `<script type="application/json" id="_vanilla_static">${json}</script></body>`);
 }
 
-export async function renderRouteToHTML(
-  fw: any,
-  template: string,
-  route: string,
-  {
-    keepBody = true,
-    origin = "http://localhost",
-    request,
-  }: { keepBody?: boolean; origin?: string; request?: Request } = {},
-): Promise<string> {
-  const { document, Node } = parseHTML(template);
-  const url = new URL(route, origin);
-  const ctx = fw.makeCtx(document, Node, { url, request: request ?? new Request(url) });
-  await fw.renderRouteToDocument(ctx, route);
-  if (!keepBody) document.getElementById("root")?.replaceChildren();
-  return "<!doctype html>\n" + document.documentElement.outerHTML;
-}
-
 export async function renderRoute(fw: any, template: string, request: Request, prerender = false) {
   const { document, Node } = parseHTML(template);
   const url = new URL(request.url);

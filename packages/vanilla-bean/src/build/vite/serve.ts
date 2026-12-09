@@ -91,30 +91,23 @@ export function devPlugin(ctx: Ctx): any {
         const url = (req.url || '/').split('?')[0];
 
         try {
-          const { renderRouteToHTML, resolveStatics } = await import('../ssr.ts');
+          const { renderRoute, resolveStatics } = await import('../ssr.ts');
           const fw = await server.ssrLoadModule('vanilla-bean');
           if (/\.[a-zA-Z0-9]+$/.test(url) && !fw.matchRoute(url)) return next();
           fw.installTimerGuard?.('error');
           if (devTemplate === null) devTemplate = await resolveStatics(fw, buildShell(ctx.meta, { entry: ctx.devEntry }));
           const origin = 'http://' + (req.headers.host || 'localhost');
-          let html: string;
-          try {
-            html = await renderRouteToHTML(fw, devTemplate, url, { keepBody: true, origin });
-          } catch (e: any) {
-            if (!fw.isRedirect?.(e)) throw e;
-            await sendResponse(
-              res,
-              new Response(null, {
-                status: e.redirect.status,
-                headers: { location: e.redirect.url }
-              })
-            );
-            return;
+          const request = nodeToRequest(req, new URL(req.url, origin));
+          const result = await renderRoute(fw, devTemplate, request);
+          const headers = withResHeaders({ 'content-type': 'text/html' }, result.headers);
+          const status = fw.matchRoute(url) ? 200 : 404;
+          if (result.redirect) {
+            headers.set('location', result.redirect.url);
+            return sendResponse(res, new Response(null, { status: result.redirect.status, headers }));
           }
-          html = html.replace('</head>', (await collectDevCss(server)) + '</head>');
-          res.statusCode = 200;
-          res.setHeader('Content-Type', 'text/html');
-          res.end(await server.transformIndexHtml(url, html));
+          const css = await collectDevCss(server);
+          const html = '<!doctype html>\n' + result.document.documentElement.outerHTML.replace('</head>', () => css + '</head>');
+          await sendResponse(res, new Response(await server.transformIndexHtml(req.url, html), { status, headers }));
         } catch (e) {
           next(e);
         }

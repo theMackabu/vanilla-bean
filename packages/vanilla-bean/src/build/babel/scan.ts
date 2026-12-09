@@ -15,6 +15,13 @@ const jsxTransform = (jsxTransformPkg as any).default ?? jsxTransformPkg;
 const tsTransform = (tsTransformPkg as any).default ?? tsTransformPkg;
 
 const DIRECTIVE = /^\s*(?:\/\/[^\n]*\n|\/\*[\s\S]*?\*\/\s*)*["']use (?:server|client|static)["']/;
+export function needsTransform(file: string, code: string): boolean {
+  if (/\.[jt]sx$/.test(file)) return true;
+  if (!/\.[jt]s$/.test(file) || file.includes("/node_modules/")) return false;
+  return DIRECTIVE.test(code) || /\/src\/(?:pages\/.*|middleware|layout|not-found|error-page)\.[jt]s$/.test(file) ||
+    (/\/src\//.test(file) && /from\s*["']vanilla-bean(?:\/jotai)?["']/.test(code));
+}
+
 const EMPTY = {
   ctx: new Set<string>(),
   known: new Set<string>(),
@@ -23,14 +30,7 @@ const EMPTY = {
   defaultKnown: false,
 };
 
-function scanFile(absFile: string, mode: string): void {
-  const code = fs.readFileSync(absFile, "utf8");
-  const jsx = /\.[jt]sx$/.test(absFile);
-  const directed = !jsx && /\.[jt]s$/.test(absFile) && !absFile.includes("/node_modules/") && DIRECTIVE.test(code);
-  if (!jsx && !directed) {
-    recordExports(mode, absFile, { ...EMPTY, ctx: new Set(), known: new Set() });
-    return;
-  }
+export function compilerPlugins(absFile: string, mode: string, scan = false): any[] {
   const ts = /\.tsx?$/.test(absFile);
   const browser = mode === "b";
   const plugins: any[] = [
@@ -41,10 +41,19 @@ function scanFile(absFile: string, mode: string): void {
     [directives, { server: !browser, browser }],
     [jsxTransform, { runtime: "classic", pragma: "h", pragmaFrag: "Fragment" }],
     [autoJsxRuntime, { source: "vanilla-bean" }],
-    [ctxThread, { scan: true, mode }],
+    [ctxThread, { scan, mode }],
   ];
   if (ts) plugins.unshift([tsTransform, { isTSX: /\.tsx$/.test(absFile), allowDeclareFields: true }]);
-  transformSync(code, { filename: absFile, babelrc: false, configFile: false, plugins });
+  return plugins;
+}
+
+function scanFile(absFile: string, mode: string): void {
+  const code = fs.readFileSync(absFile, "utf8");
+  if (!needsTransform(absFile, code)) {
+    recordExports(mode, absFile, EMPTY);
+    return;
+  }
+  transformSync(code, { filename: absFile, babelrc: false, configFile: false, plugins: compilerPlugins(absFile, mode, true) });
 }
 
 setScanner(scanFile);

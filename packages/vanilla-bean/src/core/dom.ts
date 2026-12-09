@@ -98,11 +98,7 @@ export function h(ctx: Ctx, tag: string | Component, props: Props | null, ...chi
     const mode = tag.__mode;
     const child: Children = children.length <= 1 ? children[0] : children;
 
-    const p: Props = props
-      ? ((props.children = child), props)
-      : child === undefined
-        ? EMPTY_PROPS
-        : { children: child };
+    const p = children.length ? { ...props, children: child } : props ?? EMPTY_PROPS;
 
     const call = () => tag(ctx, p);
 

@@ -208,6 +208,7 @@ export default function ctxPlugin({ types: t }: { types: any }, options: any = {
 
           for (const info of fns.values()) {
             if (info.name && hTags.has(info.name)) info.componentish = true;
+            if (!info.componentish && !isCap(info.name)) continue;
             info.path.traverse({
               CallExpression(p: any) {
                 if (p.getFunctionParent()?.node !== info.node) return;

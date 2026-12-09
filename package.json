@@ -17,6 +17,10 @@
     "demo": "ant run -w demo dev",
     "demo:build": "ant run -w demo build",
     "demo:start": "ant run -w demo start",
-    "test": "ant run build && node --test packages/*/test/*.test.mjs"
+    "test": "ant run build && node --test packages/*/test/*.test.mjs",
+    "test:browser": "ant run build && ant run demo:build && playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.2"
   }
 }

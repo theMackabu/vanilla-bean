@@ -1,0 +1,16 @@
+import { expect, test } from '@playwright/test';
+
+test('navigation preserves mounted layouts and Back restores the previous page', async ({ page }) => {
+  await page.goto('/demo/counter');
+  await page.getByRole('button', { name: 'count: 0' }).click();
+  await expect(page.getByRole('button', { name: 'count: 1' })).toBeVisible();
+  const search = page.getByPlaceholder('search...');
+  await search.fill('kept across navigation');
+  const nav = await page.locator('section nav').elementHandle();
+  await page.getByRole('link', { name: 'list', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'add' })).toBeVisible();
+  expect(await nav.evaluate(el => el.isConnected)).toBe(true);
+  await expect(search).toHaveValue('kept across navigation');
+  await page.goBack();
+  await expect(page.getByRole('button', { name: 'count: 0' })).toBeVisible();
+});

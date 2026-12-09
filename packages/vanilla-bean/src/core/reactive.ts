@@ -144,7 +144,13 @@ export function untrackAsync(ctx: Ctx): void {
 }
 export function trackServer(ctx: Ctx, p: Promise<unknown>): void {
   ctx.dynamic = true;
-  ctx.tracker?.add(p);
+  const boundary = ctx.boundary;
+  const handled = p.catch(error => {
+    if (ctx.redirect) return;
+    if (boundary?.fail) boundary.fail(error);
+    else console.error(error);
+  });
+  ctx.tracker?.add(handled);
 }
 
 const isAsyncFn = (fn: unknown): boolean => (fn as any)?.constructor?.name === "AsyncFunction";

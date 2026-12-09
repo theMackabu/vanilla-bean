@@ -46,9 +46,14 @@ export default function signals({ types: t }: any): any {
         const write = t.sequenceExpression([t.assignmentExpression("=", tmp, value), set(name, tmp), tmp]);
         v.replaceWith(logical ? t.logicalExpression(operator, get(name), write) : write);
       } else if (v.isUpdateExpression() && t.isIdentifier(v.node.argument, { name })) {
-        v.replaceWith(
-          set(name, t.binaryExpression(v.node.operator === "++" ? "+" : "-", get(name), t.numericLiteral(1))),
-        );
+        const tmp = v.scope.generateDeclaredUidIdentifier("value");
+        const result = v.scope.generateDeclaredUidIdentifier("result");
+        v.replaceWith(t.sequenceExpression([
+          t.assignmentExpression("=", tmp, get(name)),
+          t.assignmentExpression("=", result, t.updateExpression(v.node.operator, tmp, v.node.prefix)),
+          set(name, tmp),
+          result,
+        ]));
       }
     }
   }

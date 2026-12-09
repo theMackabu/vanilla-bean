@@ -2,7 +2,7 @@ import { signal } from 'vanilla-bean';
 
 function Counter() {
   let count = signal(0);
-  return <button onClick={() => count++}>count: {count}</button>;
+  return <button type="button" onClick={() => count++}>count: {count}</button>;
 }
 
 export default () => (

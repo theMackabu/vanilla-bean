@@ -269,13 +269,6 @@ function insertDynamic(ctx: Ctx, parent: Node, thunk: Thunk): void {
   });
 }
 
-function toNodes(ctx: Ctx, value: unknown): Node[] {
-  if (value == null || value === false || value === true) return [];
-  if (Array.isArray(value)) return value.flatMap((v) => toNodes(ctx, v));
-  if (value instanceof ctx.Node) return [value as Node];
-  return [ctx.doc.createTextNode(String(value))];
-}
-
 function applyProps(ctx: Ctx, el: HTMLElement, props: Props): void {
   for (const key in props) {
     const value = props[key];
@@ -400,5 +393,3 @@ function applyHead(ctx: Ctx, node: Element): void {
   node.setAttribute("data-head", "");
   ctx.doc.head.appendChild(node);
 }
-
-export { toNodes, applyProps };

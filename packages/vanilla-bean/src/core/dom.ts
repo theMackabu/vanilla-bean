@@ -183,7 +183,7 @@ export function h(ctx: Ctx, tag: string | Component, props: Props | null, ...chi
 }
 
 function setProp(el: any, key: string, value: any): void {
-  if (key === "children") return;
+  if (key === "children" || key === "key") return;
   if (key === "class" || key === "className") {
     el.className = value == null ? "" : value;
   } else if (key === "style" && value && typeof value === "object") {

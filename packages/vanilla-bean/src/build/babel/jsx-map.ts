@@ -26,19 +26,6 @@ export default function jsxMap({ types: t }: any): any {
     return null;
   };
 
-  const keyFromReturn = (body: any): any => {
-    let found: any = null;
-    if (t.isJSXElement(body)) return takeKey(body);
-    if (t.isBlockStatement(body)) {
-      for (const stmt of body.body) {
-        if (!t.isReturnStatement(stmt) || !stmt.argument) continue;
-        found = takeKey(stmt.argument);
-        if (found) break;
-      }
-    }
-    return found;
-  };
-
   const warnMissingKey = (state: any): void => {
     const file = state.file?.opts?.filename || "<unknown>";
     if (warned.has(file)) return;
@@ -58,14 +45,17 @@ export default function jsxMap({ types: t }: any): any {
         const render = expr.arguments[0];
         if (!t.isArrowFunctionExpression(render) && !t.isFunctionExpression(render)) return;
 
-        const item = t.isIdentifier(render.params[0]) ? t.cloneNode(render.params[0]) : t.identifier("item");
-        const index = t.isIdentifier(render.params[1]) ? t.cloneNode(render.params[1]) : t.identifier("index");
-        let key = keyFromReturn(render.body);
+        if (expr.arguments.length !== 1 || render.params.length > 2 || render.params.some((p: any) => t.isRestElement(p))) return;
+        const body = render.body;
+        const element = t.isBlockStatement(body) && body.body.length === 1 && t.isReturnStatement(body.body[0])
+          ? body.body[0].argument : body;
+        if (!t.isJSXElement(element) && !t.isJSXFragment(element)) return;
+        let key = takeKey(element);
         let keyParams = render.params.map((param: any) => t.cloneNode(param));
         if (!key) {
           warnMissingKey(state);
-          keyParams = [t.cloneNode(item), t.cloneNode(index)];
-          key = t.logicalExpression("??", t.cloneNode(item), t.cloneNode(index));
+          keyParams = [t.identifier("item"), t.identifier("index")];
+          key = t.logicalExpression("??", t.identifier("item"), t.identifier("index"));
         }
 
         const keyFn = t.arrowFunctionExpression(keyParams, key);

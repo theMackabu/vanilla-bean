@@ -1,16 +1,20 @@
-const REACTIVE_SOURCES = new Set(["useLocation"]);
-const FACTORIES = new Set(["signal"]);
-const TUPLE_SIGNAL_SOURCES = new Set(["useTransition"]);
 const CTX = "__vanilla_ctx";
 
 export default function signals({ types: t }: any): any {
   const get = (name: string) => t.callExpression(t.identifier(name), [t.identifier(CTX)]);
   const set = (name: string, val: any) => t.callExpression(t.identifier(name), [t.identifier(CTX), val]);
 
+  function imported(p: any, callee: any, name: string): boolean {
+    if (!t.isIdentifier(callee)) return false;
+    const binding = p.scope.getBinding(callee.name)?.path;
+    return binding?.isImportSpecifier() && binding.parent.source.value === "vanilla-bean" &&
+      binding.node.imported.name === name;
+  }
+
   function rewriteSignal(p: any): void {
     const { node } = p;
     if (!t.isIdentifier(node.id) || !node.init) return;
-    if (!t.isCallExpression(node.init) || !t.isIdentifier(node.init.callee) || !FACTORIES.has(node.init.callee.name))
+    if (!t.isCallExpression(node.init) || !imported(p, node.init.callee, "signal"))
       return;
     const name = node.id.name;
     const binding = p.scope.getBinding(name);
@@ -48,7 +52,7 @@ export default function signals({ types: t }: any): any {
     const { node } = p;
     if (!t.isArrayPattern(node.id) || !t.isCallExpression(node.init)) return;
     const callee = node.init.callee;
-    if (!t.isIdentifier(callee) || !TUPLE_SIGNAL_SOURCES.has(callee.name)) return;
+    if (!imported(p, callee, "useTransition")) return;
     const first = node.id.elements[0];
     if (!t.isIdentifier(first)) return;
     const binding = p.scope.getBinding(first.name);
@@ -71,7 +75,7 @@ export default function signals({ types: t }: any): any {
     const { node } = p;
     if (!t.isObjectPattern(node.id) || !t.isCallExpression(node.init)) return;
     const callee = node.init.callee;
-    if (!t.isIdentifier(callee) || !REACTIVE_SOURCES.has(callee.name)) return;
+    if (!imported(p, callee, "useLocation")) return;
     for (const prop of node.id.properties) {
       if (!t.isObjectProperty(prop) || !t.isIdentifier(prop.value) || !t.isIdentifier(prop.key)) continue;
       const binding = p.scope.getBinding(prop.value.name);

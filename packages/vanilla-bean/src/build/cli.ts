@@ -147,7 +147,7 @@ function buildIsStale(): boolean {
   const builtAt = mtime(marker);
   const srcAt = Math.max(
     newestMtime(path.join(root, 'src')),
-    mtime(path.join(root, 'vanilla-bean.config.js')),
+    ...['js', 'ts', 'mjs'].map(ext => mtime(path.join(root, 'vanilla-bean.config.' + ext))),
     mtime(path.join(root, 'package.json'))
   );
   return srcAt > builtAt;

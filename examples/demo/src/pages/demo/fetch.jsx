@@ -13,7 +13,7 @@ function Origin() {
 
 function Version() {
   "use server";
-  return <p>Ant version {Ant.version}</p>;
+  return <p>runtime version {globalThis.Ant?.version ?? globalThis.Bun?.version ?? globalThis.Deno?.version?.deno ?? process.versions.node}</p>;
 }
 
 function Boom() {

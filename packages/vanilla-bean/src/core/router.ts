@@ -329,7 +329,7 @@ async function go(ctx: Ctx, href: string, mode: "push" | "replace" | "none"): Pr
 
   const navPromise = ctx.booted && chain.serverRoute ? fetchNav(url).catch(() => "fail" as const) : null;
 
-  if (ctx.booted && url.pathname + url.search === location.pathname + location.search) {
+  if (ctx.booted && mode !== "none" && url.href === ctx.url.href) {
     if (navPromise) {
       const nav = await navPromise;
       if (seq !== navSeq || nav === "fail") return;

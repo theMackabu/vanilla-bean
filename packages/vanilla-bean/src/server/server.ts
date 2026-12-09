@@ -87,11 +87,11 @@ type HtmlOut =
   | { kind: "html"; html: string; res: Headers | null }
   | { kind: "stream"; stream: ReadableStream; res: Headers | null };
 
-async function renderHtml(key: string, status: number, origin: string, request: Request): Promise<HtmlOut> {
+async function renderHtml(key: string, status: number, request: Request): Promise<HtmlOut> {
   const document = cloneDoc() as unknown as Document;
   const Node = docNode;
 
-  const url = new URL(key, origin);
+  const url = new URL(request.url);
   const ctx = makeCtx(document, Node, { url, request });
   const tracker = trackAsync(ctx);
 
@@ -141,9 +141,9 @@ async function renderHtml(key: string, status: number, origin: string, request: 
 
 type NavStart = { ctx: any; document: any; tracker: Set<Promise<unknown>>; status: number };
 
-async function renderNavStart(key: string, origin: string, request: Request): Promise<NavStart> {
+async function renderNavStart(request: Request): Promise<NavStart> {
   const document = cloneDoc() as any;
-  const url = new URL(key, origin);
+  const url = new URL(request.url);
   const ctx = makeCtx(document, docNode, { url, request });
   const tracker = trackAsync(ctx);
   try {
@@ -307,15 +307,12 @@ const COMPRESSIBLE = /\b(?:br|gzip)\b/;
 const pageCache = new Map<string, CacheEntry>();
 
 app.get("*", async ({ request }: any) => {
-  const u: string = request.url;
-  const ps = u.indexOf("/", u.indexOf("://") + 3);
-  const key = ps < 0 ? "/" : u.slice(ps);
-  const qi = key.indexOf("?");
-  const pathname = qi < 0 ? key : key.slice(0, qi);
+  const key = request.url;
+  const { pathname } = new URL(key);
   if (path.extname(pathname)) return new Response("Not found", { status: 404 });
 
   if ((request.headers.get("accept") || "").includes(NAV_MIME)) {
-    const { ctx, document, tracker, status } = await renderNavStart(key, u.slice(0, ps), request);
+    const { ctx, document, tracker, status } = await renderNavStart(request);
     const headers = withResHeaders({ "content-type": NAV_MIME }, ctx.resHeaders);
     ctx.committed = true;
 
@@ -346,7 +343,7 @@ app.get("*", async ({ request }: any) => {
     return new Response(body as unknown as BodyInit, { status: hit.status, headers });
   }
   const status = matchRoute(pathname) ? 200 : 404;
-  const out = await renderHtml(key, status, u.slice(0, ps), request);
+  const out = await renderHtml(key, status, request);
   const headers = withResHeaders(HTML_HEADERS, out.res);
   if (out.kind === "redirect") {
     headers.set("location", out.redirect.url);

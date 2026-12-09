@@ -8,7 +8,7 @@ import { apiRouteMeta, uniqueRoutes, type RouteMeta } from "../server/route-path
 export function injectStatics(html: string, statics: Record<string, unknown>): string {
   if (!statics || !Object.keys(statics).length) return html;
   const json = JSON.stringify(statics).replace(/</g, "\\u003c");
-  return html.replace("</body>", `<script type="application/json" id="_vanilla_static">${json}</script></body>`);
+  return html.replace("</body>", () => `<script type="application/json" id="_vanilla_static">${json}</script></body>`);
 }
 
 export async function renderRouteToHTML(

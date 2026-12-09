@@ -4,7 +4,7 @@ export default function Layout({ children }{{children_t}}) {
   return (
     <Fragment>
       <Head>
-        <title>{{name}}</title>
+        <title>{ {{name_literal}} }</title>
       </Head>
       <main>{children}</main>
     </Fragment>

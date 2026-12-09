@@ -26,6 +26,7 @@ export function scaffold({ dest, name, ts, tailwind, packages, features, vanilla
 
   const tokens = {
     name: projectName,
+    name_literal: JSON.stringify(projectName),
     x: ts ? 'tsx' : 'jsx',
     configExt: ts ? 'ts' : 'js',
     alias_import: hasPathAlias ? 'import { fileURLToPath, URL } from "node:url";\n' : '',

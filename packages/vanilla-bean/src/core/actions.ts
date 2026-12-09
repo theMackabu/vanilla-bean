@@ -49,7 +49,7 @@ export async function __formAction(_ctx: Ctx, url: string, e: any): Promise<void
   const res = await fetch(url, {
     method: "POST",
     headers: { accept: "application/json" },
-    body: new URLSearchParams(new FormData(form) as any),
+    body: new FormData(form, e.submitter),
   });
 
   const data = res.status === 204 ? null : await res.json().catch(() => null);

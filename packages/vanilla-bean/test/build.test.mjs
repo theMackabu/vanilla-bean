@@ -44,6 +44,23 @@ test('a scaffolded application builds and serves through its production entry po
       return <p>{jar.get('read') ?? 'absent'}</p>;
     }
   `);
+  await source('actions.ts', `
+    'use server';
+    import { cookies } from 'vanilla-bean';
+    export function submit(form: FormData) {
+      cookies().set('saved', 'yes');
+      return { tags: form.getAll('tag'), filename: (form.get('file') as File).name };
+    }
+  `);
+  await source('pages/form.tsx', `
+    import { submit } from '../actions';
+    import { derived, headers, useLocation, signal } from 'vanilla-bean';
+    export default function Form() {
+      const n = signal(2);
+      const doubled = derived(() => n * 2);
+      return <form action={submit} title={useLocation().path + headers().get('x-user')}>{doubled()}</form>;
+    }
+  `);
   await source('pages/uncached.tsx', `
     'use server';
     export const cache = false;
@@ -87,6 +104,19 @@ test('a scaffolded application builds and serves through its production entry po
       const html = await (await request('/uncached')).text();
       assert.equal(parseHTML(html).document.querySelector('p').textContent, expected);
     }
+  });
+  await t.test('a real form action accepts repeated fields and files, and rejects malformed arguments', async () => {
+    const html = await (await request('/form')).text();
+    const action = parseHTML(html).document.querySelector('form').getAttribute('action');
+    const form = new FormData();
+    form.append('tag', 'first');
+    form.append('tag', 'second');
+    form.append('file', new Blob(['content']), 'notes.txt');
+    const res = await request(action, { method: 'POST', headers: { accept: 'application/json' }, body: form });
+    assert.deepEqual(await res.json(), { tags: ['first', 'second'], filename: 'notes.txt' });
+    assert.match(res.headers.get('set-cookie'), /saved=yes/);
+    const invalid = await request(action, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"args":"wrong"}' });
+    assert.equal(invalid.status, 400);
   });
   await t.test('API routes preserve specificity, verb dispatch and request bodies', async () => {
     assert.equal(await (await request('/api/hello')).text(), 'hi');

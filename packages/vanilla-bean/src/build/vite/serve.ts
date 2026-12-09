@@ -1,3 +1,4 @@
+import { handleAction, withResHeaders } from '../../server/action-response.ts';
 import path from 'node:path';
 import { nodeToRequest, sendResponse } from '../../server/node-http.ts';
 import { c } from '../../log.ts';
@@ -38,25 +39,6 @@ function logRequests(server: any): void {
   });
 }
 
-function withResHeaders(base: Record<string, string>, res: Headers | null): Headers {
-  const h = new Headers(base);
-  if (res) {
-    for (const cookie of res.getSetCookie?.() ?? []) h.append('set-cookie', cookie);
-    for (const [k, v] of res) if (k !== 'set-cookie') h.set(k, v);
-  }
-  return h;
-}
-
-async function readActionArgs(request: Request): Promise<unknown[] | undefined> {
-  const ct = request.headers.get('content-type') || '';
-  if (ct.includes('application/json')) {
-    const body = await request.json().catch(() => null);
-    return body && typeof body === 'object' && Array.isArray((body as any).args) ? (body as any).args : undefined;
-  }
-  const form = await request.formData().catch(() => null);
-  return form ? [form] : undefined;
-}
-
 export function devPlugin(ctx: Ctx): any {
   if (ctx.ssrBuild) return false;
   let devTemplate: string | null = null;
@@ -82,41 +64,7 @@ export function devPlugin(ctx: Ctx): any {
           await fw.preloadAll?.();
           const request = nodeToRequest(req, url);
           const id = decodeURIComponent(url.pathname.slice('/_vanilla/actions/'.length));
-          const actionCtx = fw.makeCtx(null, null, { url, request });
-          const wantsJson =
-            (request.headers.get('content-type') || '').includes('application/json') ||
-            (request.headers.get('accept') || '').includes('application/json');
-
-          let web: Response;
-          try {
-            const result = await fw.runAction(actionCtx, id, await readActionArgs(request));
-            web = wantsJson
-              ? new Response(JSON.stringify(result ?? null), {
-                  headers: withResHeaders({ 'content-type': 'application/json' }, actionCtx.resHeaders)
-                })
-              : new Response(null, {
-                  status: 303,
-                  headers: withResHeaders({ location: req.headers.referer || '/' }, actionCtx.resHeaders)
-                });
-          } catch (e: any) {
-            if (fw.isRedirect?.(e)) {
-              web = wantsJson
-                ? new Response(JSON.stringify({ __redirect: e.redirect.url }), {
-                    headers: withResHeaders({ 'content-type': 'application/json' }, actionCtx.resHeaders)
-                  })
-                : new Response(null, {
-                    status: 303,
-                    headers: withResHeaders({ location: e.redirect.url }, actionCtx.resHeaders)
-                  });
-            } else {
-              web = new Response(JSON.stringify({ error: String(e?.message ?? e) }), {
-                status: 500,
-                headers: { 'content-type': 'application/json' }
-              });
-            }
-          }
-
-          await sendResponse(res, web);
+          await sendResponse(res, await handleAction(fw, id, request));
         } catch (e) {
           next(e);
         }

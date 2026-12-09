@@ -26,3 +26,12 @@ test('a server-rendered list hydrates, adds and removes keyed rows', async ({ pa
   await expect(rows).toHaveCount(3);
   expect(await rows.first().evaluate((el, original) => el === original, beta)).toBe(true);
 });
+
+test('enhanced form submission updates the server-rendered guestbook', async ({ page }) => {
+  await page.goto('/demo/form');
+  const text = 'browser regression ' + crypto.randomUUID();
+  await page.locator('input[name="text"]').fill(text);
+  await page.getByRole('button', { name: 'post' }).click();
+  await expect(page.locator('main li').filter({ hasText: text })).toHaveCount(1);
+  await expect(page.locator('input[name="text"]')).toBeEmpty();
+});

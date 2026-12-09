@@ -1,3 +1,4 @@
+import { handleAction, withResHeaders } from "./action-response.ts";
 import { Elysia } from "elysia";
 import { parseHTML } from "linkedom";
 
@@ -47,15 +48,6 @@ const baseShim = shimFromLinkedom(baseTemplate.document);
 
 const cloneDoc = (): any => baseShim.cloneNode(true);
 const docNode: any = SNode;
-
-function withResHeaders(base: Record<string, string>, res: Headers | null): Headers {
-  const h = new Headers(base);
-  if (res) {
-    for (const cookie of res.getSetCookie?.() ?? []) h.append("set-cookie", cookie);
-    for (const [k, v] of res) if (k !== "set-cookie") h.set(k, v);
-  }
-  return h;
-}
 
 function splitAtBody(document: Document): [string, string] {
   document.body.appendChild(document.createComment("vb-stream"));
@@ -257,46 +249,8 @@ app.get("/_vanilla/*", async ({ params, request }: any) =>
   serveAsset(params["*"], request.headers.get("accept-encoding") || ""),
 );
 
-const JSON_HEADERS = { "content-type": "application/json" };
-
-app.post("/_vanilla/actions/:id", async ({ params, body, set, request }: any) => {
-  const id = params.id;
-  if (!hasAction(id)) {
-    set.status = 404;
-    return { error: "unknown action" };
-  }
-  const ct = request.headers.get("content-type") || "";
-  const isJson = ct.includes("application/json");
-  const wantsJson = isJson || (request.headers.get("accept") || "").includes("application/json");
-
-  let args: unknown[] | undefined;
-  if (isJson) {
-    args = (typeof body === "string" ? JSON.parse(body) : body || {}).args;
-  } else {
-    const fd = new FormData();
-    if (body && typeof body === "object") for (const [k, v] of Object.entries(body)) fd.append(k, v as any);
-    args = [fd];
-  }
-
-  const ctx = makeCtx(null, null, { url: new URL(request.url), request });
-  const back = request.headers.get("referer") || "/";
-
-  try {
-    const result = await runAction(ctx, id, args);
-    if (wantsJson)
-      return new Response(JSON.stringify(result ?? null), { headers: withResHeaders(JSON_HEADERS, ctx.resHeaders) });
-    return new Response(null, { status: 303, headers: withResHeaders({ location: back }, ctx.resHeaders) });
-  } catch (e: any) {
-    if (isRedirect(e)) {
-      if (wantsJson)
-        return new Response(JSON.stringify({ __redirect: e.redirect.url }), {
-          headers: withResHeaders(JSON_HEADERS, ctx.resHeaders),
-        });
-      return new Response(null, { status: 303, headers: withResHeaders({ location: e.redirect.url }, ctx.resHeaders) });
-    }
-    return new Response(JSON.stringify({ error: String(e?.message ?? e) }), { status: 500, headers: JSON_HEADERS });
-  }
-});
+app.post("/_vanilla/actions/:id", ({ params, request }) =>
+  handleAction({ hasAction, runAction, isRedirect, makeCtx }, params.id, request), { parse: "none" });
 
 const CACHE_MAX = 5000;
 

@@ -509,31 +509,33 @@ function rebuildLayoutHead(ctx: Ctx): void {
 
 function buildLayered(ctx: Ctx, chain: Chain, path: string, reset: () => void): Node {
   ctx.mounted = [];
+  const pageHead = ctx.pendingHead;
   const build = (i: number): Node => {
     if (i >= chain.layouts.length) {
+      ctx.pendingHead = pageHead;
       ctx.pageOwner = createOwner();
       return runWithOwner(ctx, ctx.pageOwner, () => buildPage(ctx, chain, { ...ctx.loc!(ctx) }, path, reset));
     }
-    const owner = createOwner();
-    let outlet!: HTMLElement;
-    const headStart = ctx.pendingHead.length;
-    let layerHead: Element[] = [];
+    const layer = { Comp: chain.layouts[i]!, outlet: null as HTMLElement | null, owner: createOwner(), head: [] as Element[] };
+    ctx.mounted[i] = layer;
+    ctx.pendingHead = layer.head;
     const slot = () => {
-      layerHead = ctx.pendingHead.slice(headStart);
-      outlet = (claim(ctx, "div") as HTMLElement | null) ?? createOutlet(ctx);
-      withCursor(ctx, outlet.firstChild, () => {
-        const inner = build(i + 1);
-        if (inner instanceof ctx.Node && (inner as Node).parentNode !== outlet) outlet.appendChild(inner as Node);
-      });
+      const outlet = (claim(ctx, "div") as HTMLElement | null) ?? createOutlet(ctx);
+      layer.outlet = outlet;
+      try {
+        withCursor(ctx, outlet.firstChild, () => {
+          const inner = build(i + 1);
+          if (inner instanceof ctx.Node && inner.parentNode !== outlet) outlet.appendChild(inner);
+        });
+      } finally {
+        ctx.pendingHead = layer.head;
+      }
       return outlet;
     };
-    const node = runWithOwner(ctx, owner, () => h(ctx, chain.layouts[i]!, null, slot)) as Node;
-    ctx.mounted.push({ Comp: chain.layouts[i]!, outlet, owner, head: layerHead });
-    return node;
+    return runWithOwner(ctx, layer.owner, () => h(ctx, layer.Comp, null, slot));
   };
   const tree = build(0);
-  const layoutCount = ctx.mounted.reduce((s: number, m: any) => s + m.head.length, 0);
-  ctx.pendingHead = ctx.pendingHead.slice(layoutCount);
+  ctx.pendingHead = pageHead;
   rebuildLayoutHead(ctx);
   return tree;
 }
@@ -551,7 +553,7 @@ function swap(ctx: Ctx, chain: Chain, path: string): void {
   const mounted = ctx.mounted;
   let k = 0;
 
-  while (k < mounted.length && k < layouts.length && mounted[k]!.Comp === layouts[k]) k++;
+  while (k < mounted.length && k < layouts.length && mounted[k]!.outlet && mounted[k]!.Comp === layouts[k]) k++;
   if (chain.serverStart != null) k = Math.min(k, chain.serverStart);
 
   dispose(ctx.pageOwner);

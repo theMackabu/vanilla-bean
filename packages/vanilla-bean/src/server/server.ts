@@ -96,6 +96,7 @@ async function renderHtml(key: string, status: number, request: Request): Promis
       disposeRender(ctx);
       throw e;
     }
+    ctx.redirect ??= (e as { redirect: NonNullable<typeof ctx.redirect> }).redirect;
   }
   const res = ctx.resHeaders;
   ctx.committed = true;
@@ -154,6 +155,7 @@ async function renderNavStart(request: Request): Promise<NavStart> {
       disposeRender(ctx);
       throw e;
     }
+    ctx.redirect ??= (e as { redirect: NonNullable<typeof ctx.redirect> }).redirect;
   }
   return { ctx, document, tracker, status: matchRoute(url.pathname) ? 200 : 404 };
 }

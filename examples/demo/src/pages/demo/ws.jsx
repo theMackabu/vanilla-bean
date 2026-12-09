@@ -7,7 +7,7 @@ export default function WsDemo() {
   let socket = null;
 
   if (!import.meta.env.SSR) {
-    socket = new WebSocket(`ws://${location.host}/api/echo`);
+    socket = new WebSocket(new URL("/api/echo", location.href));
     socket.onmessage = (e) => log([...log(), e.data]);
     socket.onclose = () => log([...log(), "● closed"]);
   }

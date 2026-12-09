@@ -304,14 +304,9 @@ const CACHE_MAX = 5000;
 
 const HTML_HEADERS: Record<string, string> = {
   "content-type": "text/html; charset=utf-8",
+  vary: "Accept, Accept-Encoding",
 };
 
-const RAW_HTML_HEADERS: Record<string, string> = {
-  "content-type": "text/html; charset=utf-8",
-  vary: "Accept-Encoding",
-};
-
-const COMPRESSIBLE = /\b(?:br|gzip)\b/;
 const pageCache = new Map<string, CacheEntry>();
 
 app.get("*", async ({ request }: any) => {
@@ -321,7 +316,7 @@ app.get("*", async ({ request }: any) => {
 
   if ((request.headers.get("accept") || "").includes(NAV_MIME)) {
     const { ctx, document, tracker, status } = await renderNavStart(request);
-    const headers = withResHeaders({ "content-type": NAV_MIME }, ctx.resHeaders);
+    const headers = withResHeaders({ "content-type": NAV_MIME, vary: "Accept" }, ctx.resHeaders);
     ctx.committed = true;
 
     if (ctx.redirect) return new Response(JSON.stringify({ redirect: ctx.redirect.url }) + "\n", { headers });
@@ -344,7 +339,7 @@ app.get("*", async ({ request }: any) => {
     const buf = (hit.buf ??= Buffer.from(hit.html));
     const ae = request.headers.get("accept-encoding") || "";
     const [encoding, body] = await encodeFor(ae, buf, hit, { html: true });
-    const headers: Record<string, string> = { ...HTML_HEADERS, vary: "Accept-Encoding" };
+    const headers: Record<string, string> = { ...HTML_HEADERS };
     if (encoding) headers["content-encoding"] = encoding;
     return new Response(body as unknown as BodyInit, { status: hit.status, headers });
   }

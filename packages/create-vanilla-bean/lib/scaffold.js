@@ -32,7 +32,7 @@ export function scaffold({ dest, name, ts, tailwind, packages, features, vanilla
     tw_import: hasTailwind ? 'import tailwindcss from "@tailwindcss/vite";\n\n' : '',
     vite_config: viteEntries.length ? `\n  vite: {\n${viteEntries.join(',\n')}\n  },` : '',
     ts_alias: hasPathAlias
-      ? ',\n    "baseUrl": ".",\n    "paths": {\n      "@/*": ["src/*"]\n    }'
+      ? ',\n    "paths": {\n      "@/*": ["./src/*"]\n    }'
       : '',
     tw_css: hasTailwind ? 'import "./assets/index.css";\n' : '',
     children_t: ts ? ': { children?: unknown }' : ''

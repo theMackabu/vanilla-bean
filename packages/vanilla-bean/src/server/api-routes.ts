@@ -1,4 +1,4 @@
-import { apiRouteMeta, partsToPath, uniqueRoutes, type Part } from "./route-paths.ts";
+import { apiRouteMeta, uniqueRoutes, type Part } from "./route-paths.ts";
 
 type Loader = () => Promise<any>;
 type Route = { load: Loader; file: string; path: string; parts: Part[]; module?: any };
@@ -76,34 +76,4 @@ export async function handleApi(request: Request): Promise<Response | null> {
   if (!handler) return new Response("Method Not Allowed", { status: 405 });
   const ctx = { params: match.params, query: Object.fromEntries(url.searchParams), url };
   return toResponse(await handler(request, ctx));
-}
-
-function paramsFrom(parts: Part[], e: Record<string, string>): Record<string, unknown> {
-  const out: Record<string, unknown> = {};
-  for (const p of parts) {
-    if (typeof p === "string") continue;
-    if ("param" in p) out[p.param] = decodeURIComponent(e[p.param] ?? "");
-    else
-      out[p.catch] = String(e["*"] ?? "")
-        .split("/")
-        .filter(Boolean)
-        .map(decodeURIComponent);
-  }
-  return out;
-}
-
-const METHODS = ["get", "post", "put", "patch", "delete"] as const;
-export function registerApiRoutes(app: any): void {
-  for (const route of apiTable) {
-    const path = partsToPath(route.parts);
-    const handler = async (c: any) => {
-      const mod = await route.load();
-      const fn = mod[c.request.method] || (c.request.method === "GET" ? mod.default : null);
-      if (!fn) return new Response("Method Not Allowed", { status: 405 });
-      const url = new URL(c.request.url);
-      const ctx = { params: paramsFrom(route.parts, c.params || {}), query: Object.fromEntries(url.searchParams), url };
-      return toResponse(await fn(c.request, ctx));
-    };
-    for (const m of METHODS) app[m](path, handler);
-  }
 }

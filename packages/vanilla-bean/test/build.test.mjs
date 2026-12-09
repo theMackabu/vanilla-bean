@@ -50,6 +50,9 @@ test('a scaffolded application builds and serves through its production entry po
     let n = 0;
     export default () => <p>{++n}</p>;
   `);
+  await source('api/[...rest].js', "export const GET = (_, {params}) => params.rest;");
+  await source('api/[id].js', "export const GET = (_, {params}) => ({id:params.id});");
+  await source('api/hello.js', "export default () => 'hi'; export const POST = async req => req.json(); export const OPTIONS = () => new Response(null, { status: 204 });");
   const run = promisify(execFile);
   await run(process.execPath, [path.join(framework, 'dist/cli.js'), 'build'], { cwd: root, timeout: 60000 });
   const tsc = path.join(framework, 'node_modules/typescript/bin/tsc');
@@ -84,5 +87,15 @@ test('a scaffolded application builds and serves through its production entry po
       const html = await (await request('/uncached')).text();
       assert.equal(parseHTML(html).document.querySelector('p').textContent, expected);
     }
+  });
+  await t.test('API routes preserve specificity, verb dispatch and request bodies', async () => {
+    assert.equal(await (await request('/api/hello')).text(), 'hi');
+    assert.deepEqual(await (await request('/api/a%20b')).json(), {id:'a b'});
+    assert.deepEqual(await (await request('/api/a/b')).json(), ['a','b']);
+    const post = await request('/api/hello', { method:'POST', headers:{'content-type':'application/json'}, body:'{"value":3}' });
+    assert.deepEqual(await post.json(), {value:3});
+    assert.equal((await request('/api/hello', {method:'OPTIONS'})).status, 204);
+    assert.equal((await request('/api/hello', {method:'DELETE'})).status, 405);
+    assert.equal((await request('/missing')).status, 404);
   });
 });

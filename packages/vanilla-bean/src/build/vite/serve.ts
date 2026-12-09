@@ -140,7 +140,7 @@ export function devPlugin(ctx: Ctx): any {
       });
       server.middlewares.use(async (req: any, res: any, next: any) => {
         const url = new URL(req.url, 'http://' + (req.headers.host || 'localhost'));
-        if (!url.pathname.startsWith('/api/')) return next();
+        if (url.pathname !== '/api' && !url.pathname.startsWith('/api/')) return next();
         try {
           const { handleApi } = await server.ssrLoadModule(ctx.apiRoutesPath);
           const web =

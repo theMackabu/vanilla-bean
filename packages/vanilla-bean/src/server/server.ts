@@ -8,7 +8,7 @@ import zlib from "node:zlib";
 import { promisify } from "node:util";
 import { fileURLToPath } from "node:url";
 import { brand, c } from "../log.ts";
-import { registerApiRoutes, matchWs, preloadWs } from "./api-routes.ts";
+import { handleApi, matchWs, preloadWs } from "./api-routes.ts";
 import { fillRuntime, fillChunk, tagBoundaries } from "./streaming.ts";
 import { shimFromLinkedom, SNode } from "./fast-dom.ts";
 
@@ -253,8 +253,6 @@ async function serveAsset(rel: string, accept = ""): Promise<Response> {
 }
 
 const app = new Elysia();
-registerApiRoutes(app);
-
 app.get("/_vanilla/*", async ({ params, request }: any) =>
   serveAsset(params["*"], request.headers.get("accept-encoding") || ""),
 );
@@ -354,7 +352,7 @@ app.get("*", async ({ request }: any) => {
   return new Response(out.stream, { status, headers });
 });
 
-function fetch(request: Request, env: any): Response | Promise<Response> {
+async function fetch(request: Request, env: any): Promise<Response> {
   const upgrade = request.headers.get("upgrade");
   if (upgrade && upgrade.toLowerCase() === "websocket") {
     const url = new URL(request.url);
@@ -370,6 +368,10 @@ function fetch(request: Request, env: any): Response | Promise<Response> {
       return response;
     }
     return new Response("no socket route", { status: 404 });
+  }
+  const { pathname } = new URL(request.url);
+  if (pathname === "/api" || pathname.startsWith("/api/")) {
+    return (await handleApi(request)) ?? Response.json({ error: "not found" }, { status: 404 });
   }
   return app.fetch(request);
 }

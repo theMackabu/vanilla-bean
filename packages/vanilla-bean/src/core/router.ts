@@ -403,11 +403,13 @@ function fillServerIslands(ctx: Ctx, islands: Map<string, string>): void {
 export async function revalidate(): Promise<void> {
   const ctx = clientCtx;
   if (!ctx || typeof location === "undefined") return;
+  const seq = navSeq;
   try {
     const nav = await fetchNav(new URL(location.href));
+    if (seq !== navSeq) return;
     if (nav.redirect) return navigate(nav.redirect, { replace: true });
     const c = await nav.content;
-    if (c) {
+    if (c && seq === navSeq) {
       if (c.islands) fillServerIslands(ctx, c.islands);
       patchHead(c.head);
     }

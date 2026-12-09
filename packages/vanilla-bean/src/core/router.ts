@@ -327,8 +327,19 @@ async function go(ctx: Ctx, href: string, mode: "push" | "replace" | "none"): Pr
   const chain = await loadChain(url.pathname);
   if (seq !== navSeq) return;
 
+  if (ctx.booted && url.pathname === ctx.url.pathname && url.search === ctx.url.search && url.hash !== ctx.url.hash) {
+    if (mode === "push") history.pushState({}, "", url);
+    if (mode === "replace") history.replaceState({}, "", url);
+    ctx.url = url;
+    ctx.loc!(ctx, snapshot(ctx));
+    if (url.hash) {
+      let id = url.hash.slice(1);
+      try { id = decodeURIComponent(id); } catch { /* A literal percent sign is valid in an element ID. */ }
+      document.getElementById(id)?.scrollIntoView();
+    } else window.scrollTo(0, 0);
+    return;
+  }
   const navPromise = ctx.booted && chain.serverRoute ? fetchNav(url).catch(() => "fail" as const) : null;
-
   if (ctx.booted && mode !== "none" && url.href === ctx.url.href) {
     if (navPromise) {
       const nav = await navPromise;

@@ -362,6 +362,7 @@ async function go(ctx: Ctx, href: string, mode: "push" | "replace" | "none"): Pr
   }
 
   const apply = () => {
+    if (seq !== navSeq) return;
     const target = url.pathname + url.search + url.hash;
     if (mode === "push") history.pushState({}, "", target);
     else if (mode === "replace") history.replaceState({}, "", target);
@@ -379,7 +380,7 @@ async function go(ctx: Ctx, href: string, mode: "push" | "replace" | "none"): Pr
     flushHead(ctx);
   };
 
-  if (ctx.transitions && (document as any).startViewTransition) (document as any).startViewTransition(apply);
+  if (ctx.transitions && (document as any).startViewTransition) await (document as any).startViewTransition(apply).updateCallbackDone;
   else apply();
 
   if (nav && nav.content)

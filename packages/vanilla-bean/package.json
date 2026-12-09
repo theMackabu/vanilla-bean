@@ -4,7 +4,6 @@
   "type": "module",
   "description": "Tiny framework with signals, hydration, and streaming SSR, built for Ant.",
   "license": "MIT",
-  "packageManager": "pnpm@11.5.1",
   "homepage": "https://vanilla.cafe",
   "repository": {
     "type": "git",

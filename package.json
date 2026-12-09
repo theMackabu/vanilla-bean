@@ -2,13 +2,20 @@
   "name": "vanilla-bean",
   "license": "MIT",
   "type": "module",
-  "packageManager": "pnpm@11.5.1",
+  "workspaces": [
+    "examples/*",
+    "packages/*"
+  ],
+  "trustedDependencies": [
+    "esbuild",
+    "@tailwindcss/oxide"
+  ],
   "scripts": {
-    "prepare": "pnpm build",
-    "build": "pnpm --filter vanilla-bean build",
-    "typecheck": "pnpm --filter vanilla-bean typecheck",
-    "demo": "pnpm --filter demo dev",
-    "demo:build": "pnpm --filter demo build",
-    "demo:start": "pnpm --filter demo start"
+    "prepare": "ant run build",
+    "build": "ant run -w vanilla-bean build",
+    "typecheck": "ant run -w vanilla-bean typecheck",
+    "demo": "ant run -w demo dev",
+    "demo:build": "ant run -w demo build",
+    "demo:start": "ant run -w demo start"
   }
 }

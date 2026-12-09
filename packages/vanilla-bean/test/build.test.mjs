@@ -21,6 +21,17 @@ test('a scaffolded application builds and serves through its production entry po
     await mkdir(path.dirname(target), { recursive: true });
     await writeFile(target, text);
   }
+  await source('message.ts', "export const message = 'hello & goodbye';");
+  await source('pages/writes.jsx', `
+    import { signal as state } from 'vanilla-bean';
+    import { message } from '@/message';
+    function staticMessage() { 'use static'; return message; }
+    export default () => {
+      let n = state('2'), off = state(false), calls = 0;
+      const values = [n++, ++n, n += 2, off &&= ++calls, off ||= ++calls, off ??= ++calls, calls];
+      return <p>{staticMessage()} {values.join(',')}</p>;
+    };
+  `);
   await source('pages/uncached.tsx', `
     'use server';
     export const cache = false;
@@ -34,6 +45,15 @@ test('a scaffolded application builds and serves through its production entry po
   const { default: app } = await import(pathToFileURL(path.join(root, '.vanilla/index.js')));
   const request = (url, init) => app.fetch(new Request('http://localhost' + url, init), {});
 
+  await t.test('compiled updates preserve numeric coercion, return values and short-circuiting', async () => {
+    const staticHTML = await readFile(path.join(root, '.vanilla/dist/writes/index.html'), 'utf8');
+    const html = await (await request('/writes/')).text();
+    for (const body of [html, staticHTML]) {
+      const doc = parseHTML(body).document;
+      assert.equal(doc.querySelector('p').textContent, 'hello & goodbye 2,4,6,false,1,1,1');
+      assert.ok(Object.values(JSON.parse(doc.querySelector('#_vanilla_static').textContent)).includes('hello & goodbye'));
+    }
+  });
   await t.test('a server page can opt out of caching', async () => {
     for (const expected of ['1', '2']) {
       const html = await (await request('/uncached')).text();

@@ -101,7 +101,8 @@ export class SText extends SNode {
     this.data = v;
   }
   toHTML(): string {
-    return escText(this.data);
+    const tag = (this.parentNode as SElement | null)?.localName;
+    return tag === "script" || tag === "style" ? this.data : escText(this.data);
   }
   cloneNode(): SNode {
     return new SText(this.data);

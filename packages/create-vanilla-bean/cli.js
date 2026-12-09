@@ -91,6 +91,7 @@ async function main() {
   if (!name) return p.cancel('project path must include a directory name');
 
   if (fs.existsSync(dest) && !fs.statSync(dest).isDirectory()) return p.cancel('target path is a file');
+  let removeExisting = false;
   if (!isEmptyDir(dest)) {
     const action = await select({
       message:
@@ -104,7 +105,7 @@ async function main() {
       ]
     });
     if (p.isCancel(action) || action === 'cancel') return p.cancel('cancelled');
-    if (action === 'remove') emptyDir(dest);
+    removeExisting = action === 'remove';
   }
 
   const lang = await select({
@@ -146,6 +147,7 @@ async function main() {
   }
 
   p.log.step(`Scaffolding project in ${dest}...`);
+  if (removeExisting) emptyDir(dest);
   scaffold({ dest, name, ts: lang === 'ts', packages, features, vanillaBeanVersion });
 
   if (installAndStart) {

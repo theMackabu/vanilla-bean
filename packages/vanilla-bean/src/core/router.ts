@@ -474,7 +474,7 @@ function patchParams(ctx: Ctx, mutate: (sp: URLSearchParams) => void, replace: b
   ctx.loc!(ctx, snapshot(ctx));
 }
 
-(navigate as any).params = {
+navigate.params = {
   get: (key: string) => (typeof location === "undefined" ? null : new URL(location.href).searchParams.get(key)),
   has: (key: string) => typeof location !== "undefined" && new URL(location.href).searchParams.has(key),
   set: (key: string, value: unknown, { replace = true }: { replace?: boolean } = {}) =>

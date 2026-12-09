@@ -29,6 +29,8 @@ test('a scaffolded application builds and serves through its production entry po
   `);
   const run = promisify(execFile);
   await run(process.execPath, [path.join(framework, 'dist/cli.js'), 'build'], { cwd: root, timeout: 60000 });
+  const tsc = path.join(framework, 'node_modules/typescript/bin/tsc');
+  await run(process.execPath, [tsc, '--project', path.join(root, 'tsconfig.json')], { cwd: root });
   const { default: app } = await import(pathToFileURL(path.join(root, '.vanilla/index.js')));
   const request = (url, init) => app.fetch(new Request('http://localhost' + url, init), {});
 

@@ -350,6 +350,7 @@ async function go(ctx: Ctx, href: string, mode: "push" | "replace" | "none"): Pr
       if (nav.redirect) return navigate(nav.redirect, { replace: true });
       const c = await nav.content;
       if (seq !== navSeq || !c) return;
+      if (c.redirect) return navigate(c.redirect, { replace: true });
       if (c.islands) fillServerIslands(ctx, c.islands);
       patchHead(c.head);
     }
@@ -397,6 +398,7 @@ async function go(ctx: Ctx, href: string, mode: "push" | "replace" | "none"): Pr
     nav.content
       .then((c) => {
         if (seq !== navSeq || !c) return;
+        if (c.redirect) return navigate(c.redirect, { replace: true });
         if (c.islands) fillServerIslands(ctx, c.islands);
         patchHead(c.head);
       })
@@ -425,6 +427,7 @@ export async function revalidate(): Promise<void> {
     if (nav.redirect) return navigate(nav.redirect, { replace: true });
     const c = await nav.content;
     if (c && seq === navSeq) {
+      if (c.redirect) return navigate(c.redirect, { replace: true });
       if (c.islands) fillServerIslands(ctx, c.islands);
       patchHead(c.head);
     }
@@ -432,7 +435,7 @@ export async function revalidate(): Promise<void> {
 }
 
 type HeadPatch = { title?: string; meta?: string[] };
-type NavContent = { islands?: Map<string, string | string[]>; head?: HeadPatch };
+type NavContent = { redirect?: string; islands?: Map<string, string | string[]>; head?: HeadPatch };
 type Nav = { redirect?: string; content?: Promise<NavContent> };
 
 const NAV_MIME = "application/vnd.vanilla-bean.nav+json";
@@ -462,6 +465,7 @@ async function fetchNav(url: URL): Promise<Nav> {
 
   const content = readLine().then(
     (c: any): NavContent => ({
+      redirect: c?.redirect,
       islands: new Map(Object.entries(c?.islands || {})),
       head: c?.head,
     }),

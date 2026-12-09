@@ -280,7 +280,7 @@ app.get("*", async ({ request }: any) => {
         c.enqueue(enc.encode(JSON.stringify({ proceed: 1 }) + "\n"));
         try {
           await settleCapped(tracker);
-          c.enqueue(enc.encode(JSON.stringify(extractNav(document)) + "\n"));
+          c.enqueue(enc.encode(JSON.stringify(ctx.redirect ? { redirect: ctx.redirect.url } : extractNav(document)) + "\n"));
           c.close();
         } finally {
           disposeRender(ctx);

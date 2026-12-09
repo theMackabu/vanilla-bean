@@ -309,7 +309,7 @@ const pageCache = new Map<string, CacheEntry>();
 app.get("*", async ({ request }: any) => {
   const key = request.url;
   const { pathname } = new URL(key);
-  if (path.extname(pathname)) return new Response("Not found", { status: 404 });
+  if (path.extname(pathname) && !matchRoute(pathname)) return new Response("Not found", { status: 404 });
 
   if ((request.headers.get("accept") || "").includes(NAV_MIME)) {
     const { ctx, document, tracker, status } = await renderNavStart(request);

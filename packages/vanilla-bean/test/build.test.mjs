@@ -32,6 +32,10 @@ test('a scaffolded application builds and serves through its production entry po
       return <p>{staticMessage()} {values.join(',')}</p>;
     };
   `);
+  await source('pages/users/[name].js', `
+    import { headers, useLocation } from 'vanilla-bean';
+    export default ({params}) => [params.name, useLocation().query.lang, headers().get('x-user')].join('/');
+  `);
   await source('pages/headers.jsx', `
     import { cookies, setHeader } from 'vanilla-bean';
     export default function Page() {
@@ -61,6 +65,13 @@ test('a scaffolded application builds and serves through its production entry po
       assert.equal(doc.querySelector('p').textContent, 'hello & goodbye 2,4,6,false,1,1,1');
       assert.ok(Object.values(JSON.parse(doc.querySelector('#_vanilla_static').textContent)).includes('hello & goodbye'));
     }
+  });
+  await t.test('concurrent requests keep dotted path parameters, query strings and headers separate', async () => {
+    await Promise.all(Array.from({ length: 32 }, async (_, i) => {
+      const res = await request('/users/a.b?lang=' + i, { headers: { 'x-user': 'user' + i } });
+      assert.equal(res.status, 200);
+      assert.equal(parseHTML(await res.text()).document.querySelector('main').textContent, 'a.b/' + i + '/user' + i);
+    }));
   });
   await t.test('multiple cookies survive and unrelated malformed cookie values are isolated', async () => {
     const res = await request('/headers', { headers: { cookie: 'broken=%; read=one%20two' } });

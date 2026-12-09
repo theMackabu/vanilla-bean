@@ -158,10 +158,11 @@ export function devPlugin(ctx: Ctx): any {
         if (req.method !== 'GET') return next();
         if (!(req.headers.accept || '').includes('text/html')) return next();
         const url = (req.url || '/').split('?')[0];
-        if (/\.[a-zA-Z0-9]+$/.test(url)) return next();
+
         try {
           const { renderRouteToHTML, resolveStatics } = await import('../ssr.ts');
           const fw = await server.ssrLoadModule('vanilla-bean');
+          if (/\.[a-zA-Z0-9]+$/.test(url) && !fw.matchRoute(url)) return next();
           fw.installTimerGuard?.('error');
           if (devTemplate === null) devTemplate = await resolveStatics(fw, buildShell(ctx.meta, { entry: ctx.devEntry }));
           const origin = 'http://' + (req.headers.host || 'localhost');

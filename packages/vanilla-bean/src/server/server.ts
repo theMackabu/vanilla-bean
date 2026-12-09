@@ -1,4 +1,5 @@
 import { handleAction, withResHeaders } from "./action-response.ts";
+import { NAV_MIME, extractNav } from "./nav.ts";
 import { Elysia } from "elysia";
 import { parseHTML } from "linkedom";
 
@@ -73,7 +74,6 @@ function settleCapped(tracker: Set<Promise<unknown>>): Promise<boolean> {
 }
 
 const enc = new TextEncoder();
-const NAV_MIME = "application/vnd.vanilla-bean.nav+json";
 
 type HtmlOut =
   | { kind: "redirect"; redirect: { url: string; status: number }; res: Headers | null }
@@ -158,21 +158,6 @@ async function renderNavStart(request: Request): Promise<NavStart> {
     ctx.redirect ??= (e as { redirect: NonNullable<typeof ctx.redirect> }).redirect;
   }
   return { ctx, document, tracker, status: matchRoute(url.pathname) ? 200 : 404 };
-}
-
-function extractNav(document: any): { islands: Record<string, string>; head: { title: string; meta: string[] } } {
-  const islands: Record<string, string> = {};
-  for (const el of document.querySelectorAll('island[data-mode="server"][data-key]')) {
-    islands[el.getAttribute("data-key")!] = el.innerHTML;
-  }
-  const titleEl = document.querySelector("title");
-  return {
-    islands,
-    head: {
-      title: titleEl ? titleEl.textContent : "",
-      meta: [...document.head.querySelectorAll("[data-head]")].map((el: any) => el.outerHTML),
-    },
-  };
 }
 
 const TYPES: Record<string, string> = {

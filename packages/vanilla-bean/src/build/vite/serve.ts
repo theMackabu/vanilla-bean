@@ -1,4 +1,5 @@
 import { handleAction, withResHeaders } from '../../server/action-response.ts';
+import { NAV_MIME, extractNav } from '../../server/nav.ts';
 import path from 'node:path';
 import { nodeToRequest, sendResponse } from '../../server/node-http.ts';
 import { c } from '../../log.ts';
@@ -87,7 +88,8 @@ export function devPlugin(ctx: Ctx): any {
       });
       server.middlewares.use(async (req: any, res: any, next: any) => {
         if (req.method !== 'GET') return next();
-        if (!(req.headers.accept || '').includes('text/html')) return next();
+        const nav = (req.headers.accept || '').includes(NAV_MIME);
+        if (!nav && !(req.headers.accept || '').includes('text/html')) return next();
         const url = (req.url || '/').split('?')[0];
 
         try {
@@ -99,11 +101,16 @@ export function devPlugin(ctx: Ctx): any {
           const origin = 'http://' + (req.headers.host || 'localhost');
           const request = nodeToRequest(req, new URL(req.url, origin));
           const result = await renderRoute(fw, devTemplate, request);
-          const headers = withResHeaders({ 'content-type': 'text/html' }, result.headers);
+          const headers = withResHeaders({ 'content-type': nav ? NAV_MIME : 'text/html' }, result.headers);
           const status = fw.matchRoute(url) ? 200 : 404;
           if (result.redirect) {
+            if (nav) return sendResponse(res, new Response(JSON.stringify({ redirect: result.redirect.url }) + '\n', { headers }));
             headers.set('location', result.redirect.url);
             return sendResponse(res, new Response(null, { status: result.redirect.status, headers }));
+          }
+          if (nav) {
+            const body = JSON.stringify({ proceed: 1 }) + '\n' + JSON.stringify(extractNav(result.document)) + '\n';
+            return sendResponse(res, new Response(body, { status, headers }));
           }
           const css = await collectDevCss(server);
           const html = '<!doctype html>\n' + result.document.documentElement.outerHTML.replace('</head>', () => css + '</head>');

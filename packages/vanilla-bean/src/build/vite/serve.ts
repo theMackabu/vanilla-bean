@@ -1,7 +1,7 @@
 import { handleAction, withResHeaders } from '../../server/action-response.ts';
 import { NAV_MIME, extractNav } from '../../server/nav.ts';
 import path from 'node:path';
-import { nodeToRequest, sendResponse } from '../../server/node-http.ts';
+import { nodeToRequest, sendResponse, serveSockets } from '../../server/node-http.ts';
 import { c } from '../../log.ts';
 import { buildShell } from './shell.ts';
 import type { Ctx } from './index.ts';
@@ -56,6 +56,10 @@ export function devPlugin(ctx: Ctx): any {
       });
     },
     configureServer(server: any) {
+      if (server.httpServer) serveSockets(server.httpServer, async req => {
+        const routes = await server.ssrLoadModule(ctx.apiRoutesPath);
+        return routes.socketRoute(req);
+      }, true);
       logRequests(server);
       server.middlewares.use(async (req: any, res: any, next: any) => {
         const url = new URL(req.url, 'http://' + (req.headers.host || 'localhost'));

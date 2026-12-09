@@ -230,7 +230,7 @@ async function serveAsset(rel: string, accept = ""): Promise<Response> {
   const file = path.join(ASSET_DIR, rel);
   let entry = assetCache.get(file);
   if (!entry) {
-    if (!file.startsWith(ASSET_DIR) || !fs.existsSync(file)) return new Response("Not found", { status: 404 });
+    if (!file.startsWith(ASSET_DIR + path.sep) || !fs.statSync(file, { throwIfNoEntry: false })?.isFile()) return new Response("Not found", { status: 404 });
     entry = { raw: fs.readFileSync(file), type: TYPES[path.extname(file)] || "application/octet-stream" };
     assetCache.set(file, entry);
   }

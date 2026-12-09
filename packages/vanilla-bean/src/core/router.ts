@@ -341,7 +341,8 @@ async function go(ctx: Ctx, href: string, mode: "push" | "replace" | "none"): Pr
     } else window.scrollTo(0, 0);
     return;
   }
-  const navPromise = ctx.booted && chain.serverRoute ? fetchNav(url).catch(() => "fail" as const) : null;
+  const needsServer = chain.serverRoute || Object.keys(middlewareModules).length > 0;
+  const navPromise = ctx.booted && needsServer ? fetchNav(url).catch(() => "fail" as const) : null;
   if (ctx.booted && mode !== "none" && url.href === ctx.url.href) {
     if (navPromise) {
       const nav = await navPromise;

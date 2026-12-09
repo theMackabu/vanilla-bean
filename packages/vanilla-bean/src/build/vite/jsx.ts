@@ -12,6 +12,7 @@ export function jsxPlugin(ctx: Ctx): any {
 
       const browser = !ctx.ssrBuild && !opts?.ssr;
 
+      if (browser && /\/src\/middleware\.[jt]s$/.test(file)) return { code: "export default null", map: null };
       const result = await transformAsync(code, {
         filename: id,
         sourceMaps: true,

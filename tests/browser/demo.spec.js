@@ -35,3 +35,14 @@ test('enhanced form submission updates the server-rendered guestbook', async ({ 
   await expect(page.locator('main li').filter({ hasText: text })).toHaveCount(1);
   await expect(page.locator('input[name="text"]')).toBeEmpty();
 });
+
+test('login and logout apply cookies across middleware redirects', async ({ page }) => {
+  await page.goto('/demo/dashboard');
+  await page.getByRole('button', { name: 'log in as ada' }).click();
+  await expect(page.getByText('logged in as ada')).toBeVisible();
+  await page.getByRole('link', { name: 'dashboard', exact: true }).click();
+  await expect(page.getByText(/secret content/)).toContainText('ada');
+  await page.getByRole('link', { name: 'auth', exact: true }).click();
+  await page.getByRole('button', { name: 'log out' }).click();
+  await expect(page.getByRole('button', { name: 'log in as ada' })).toBeVisible();
+});

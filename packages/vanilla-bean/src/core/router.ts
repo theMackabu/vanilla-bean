@@ -403,10 +403,15 @@ async function go(ctx: Ctx, href: string, mode: "push" | "replace" | "none"): Pr
       .catch(() => {});
 }
 
-function fillServerIslands(ctx: Ctx, islands: Map<string, string>): void {
-  for (const [key, html] of islands) {
-    const el = ctx.doc.querySelector(`island[data-mode="server"][data-key="${key}"]`);
-    if (el) el.innerHTML = html;
+function fillServerIslands(ctx: Ctx, islands: Map<string, string | string[]>): void {
+  const positions = new Map<string, number>();
+  for (const el of ctx.doc.querySelectorAll('island[data-mode="server"][data-key]')) {
+    const key = el.getAttribute("data-key")!;
+    const values = islands.get(key);
+    const i = positions.get(key) ?? 0;
+    const html = Array.isArray(values) ? values[i] : values;
+    if (html !== undefined) el.innerHTML = html;
+    positions.set(key, i + 1);
   }
 }
 
@@ -427,7 +432,7 @@ export async function revalidate(): Promise<void> {
 }
 
 type HeadPatch = { title?: string; meta?: string[] };
-type NavContent = { islands?: Map<string, string>; head?: HeadPatch };
+type NavContent = { islands?: Map<string, string | string[]>; head?: HeadPatch };
 type Nav = { redirect?: string; content?: Promise<NavContent> };
 
 const NAV_MIME = "application/vnd.vanilla-bean.nav+json";

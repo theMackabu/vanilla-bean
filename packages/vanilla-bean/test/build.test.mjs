@@ -67,6 +67,14 @@ test('a scaffolded application builds and serves through its production entry po
     let n = 0;
     export default () => <p>{++n}</p>;
   `);
+  await source('pages/deferred.jsx', `
+    async function Card({name}) {
+      'use server';
+      await new Promise(resolve => setTimeout(resolve, 5));
+      return <strong>{name}</strong>;
+    }
+    export default () => <main><Card name="red"/><Card name="blue"/></main>;
+  `);
   await source('api/[...rest].js', "export const GET = (_, {params}) => params.rest;");
   await source('api/[id].js', "export const GET = (_, {params}) => ({id:params.id});");
   await source('api/hello.js', "export default () => 'hi'; export const POST = async req => req.json(); export const OPTIONS = () => new Response(null, { status: 204 });");
@@ -98,6 +106,12 @@ test('a scaffolded application builds and serves through its production entry po
     assert.equal(res.headers.getSetCookie().length, 2);
     assert.equal(res.headers.get('x-custom'), 'ok');
     assert.equal(parseHTML(await res.text()).document.querySelector('p').textContent, 'one two');
+  });
+  await t.test('server islands with the same component key retain both results', async () => {
+    const res = await request('/deferred', { headers: { accept: 'application/vnd.vanilla-bean.nav+json' } });
+    const [, content] = (await res.text()).trim().split('\n').map(JSON.parse);
+    const values = Object.values(content.islands).flat().map(html => parseHTML(html).document.querySelector('strong').textContent);
+    assert.deepEqual(values, ['red', 'blue']);
   });
   await t.test('a server page can opt out of caching', async () => {
     for (const expected of ['1', '2']) {

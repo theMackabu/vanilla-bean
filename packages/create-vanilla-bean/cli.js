@@ -90,6 +90,7 @@ async function main() {
   const name = resolveProjectName({ dest });
   if (!name) return p.cancel('project path must include a directory name');
 
+  if (fs.existsSync(dest) && !fs.statSync(dest).isDirectory()) return p.cancel('target path is a file');
   if (!isEmptyDir(dest)) {
     const action = await select({
       message:

@@ -65,10 +65,10 @@ const cachePage = (key: string, html: string, status: number): void => {
   if (pageCache.size > CACHE_MAX) pageCache.delete(pageCache.keys().next().value as string);
 };
 
-function settleCapped(tracker: Set<Promise<unknown>>): Promise<boolean> {
+function settleCapped(tracker: Set<Promise<unknown>>, onSettled?: () => void): Promise<boolean> {
   let timer: ReturnType<typeof setTimeout>;
   return Promise.race([
-    settle(tracker).then(() => tracker.size === 0),
+    settle(tracker, onSettled).then(() => tracker.size === 0),
     new Promise<false>((r) => (timer = setTimeout(() => r(false), RENDER_TIMEOUT))),
   ]).finally(() => clearTimeout(timer));
 }
@@ -115,25 +115,42 @@ async function renderHtml(key: string, status: number, request: Request): Promis
     return { kind: "html", html, res };
   }
 
+  let active = true;
   const stream = new ReadableStream<Uint8Array>({
+    cancel() { active = false; },
     async start(controller) {
       const chunks: string[] = [];
-      const send = (s: string) => (chunks.push(s), controller.enqueue(enc.encode(s)));
+      const send = (s: string) => {
+        if (cacheable) chunks.push(s);
+        controller.enqueue(enc.encode(s));
+      };
+      const pending = new Set(slots);
+      let nextId = slots.length;
+      const flush = () => {
+        if (!active || ctx.redirect) return;
+        for (const child of document.querySelectorAll("[data-fb]")) {
+          if (child.hasAttribute("data-vb")) continue;
+          child.setAttribute("data-vb", String(nextId++));
+          pending.add(child);
+        }
+        for (const slot of pending) {
+          if (slot.hasAttribute("data-fb")) continue;
+          send(fillChunk(slot.getAttribute("data-vb")!, slot.innerHTML));
+          pending.delete(slot);
+        }
+      };
       try {
         const [shell, tail] = splitAtBody(document as unknown as Document);
         send(shell + fillRuntime);
-        const settled = await settleCapped(tracker);
+        const settled = await settleCapped(tracker, flush);
+        if (!active) return;
         if (ctx.redirect) send(`<script>location.replace(${JSON.stringify(ctx.redirect.url)})</script>`);
-        else {
-          for (const slot of slots) {
-            if (slot.hasAttribute("data-fb")) continue;
-            send(fillChunk(slot.getAttribute("data-vb")!, slot.innerHTML));
-          }
-        }
+        else flush();
         send(tail);
-        if (settled && !!rendered?.cache && !ctx.dynamic && !ctx.redirect) cachePage(key, chunks.join(""), status);
-      } finally {
+        if (settled && cacheable && !ctx.dynamic && !ctx.redirect) cachePage(key, chunks.join(""), status);
         controller.close();
+      } finally {
+        active = false;
         disposeRender(ctx);
       }
     },
@@ -274,7 +291,6 @@ app.get("*", async ({ request }: any) => {
     if (ctx.redirect) return new Response(JSON.stringify({ redirect: ctx.redirect.url }) + "\n", { headers });
     if (status !== 200) return new Response("{}\n", { status, headers });
 
-    const enc = new TextEncoder();
     const stream = new ReadableStream({
       async start(c) {
         c.enqueue(enc.encode(JSON.stringify({ proceed: 1 }) + "\n"));

@@ -155,13 +155,13 @@ export function trackServer(ctx: Ctx, p: Promise<unknown>): void {
 
 const isAsyncFn = (fn: unknown): boolean => (fn as any)?.constructor?.name === "AsyncFunction";
 
-export async function settle(set: Set<Promise<unknown>>): Promise<boolean> {
+export async function settle(set: Set<Promise<unknown>>, onSettled?: () => void): Promise<boolean> {
   let did = false;
   for (let i = 0; i < 50 && set.size; i++) {
     did = true;
     const inFlight = [...set];
     set.clear();
-    await Promise.allSettled(inFlight);
+    await Promise.allSettled(onSettled ? inFlight.map(p => p.finally(onSettled)) : inFlight);
     await Promise.resolve();
   }
   return did;

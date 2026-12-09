@@ -75,6 +75,14 @@ test('a scaffolded application builds and serves through its production entry po
     }
     export default () => <main><Card name="red"/><Card name="blue"/></main>;
   `);
+  await source('gate.js', "export let release; export const gate = new Promise(r => release = r);");
+  await source('api/release.js', "import {release} from '../gate'; export const POST = () => { release(); };");
+  await source('pages/stream.jsx', `
+    import { gate } from '../gate';
+    async function Slow() { 'use server'; await gate; return <p>slow result</p>; }
+    async function Fast() { 'use server'; await new Promise(r => setTimeout(r, 10)); return <p>fast result</p>; }
+    export default () => <main><Slow/><Fast/></main>;
+  `);
   await source('api/[...rest].js', "export const GET = (_, {params}) => params.rest;");
   await source('api/[id].js', "export const GET = (_, {params}) => ({id:params.id});");
   await source('api/hello.js', "export default () => 'hi'; export const POST = async req => req.json(); export const OPTIONS = () => new Response(null, { status: 204 });");
@@ -131,6 +139,18 @@ test('a scaffolded application builds and serves through its production entry po
     assert.match(res.headers.get('set-cookie'), /saved=yes/);
     const invalid = await request(action, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"args":"wrong"}' });
     assert.equal(invalid.status, 400);
+  });
+  await t.test('a fast stream boundary reaches the reader while its sibling is still pending', async () => {
+    const response = await request('/stream');
+    const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+    assert.match((await reader.read()).value, /<!doctype html>/i);
+    try {
+      assert.match((await reader.read()).value, /fast result/);
+    } finally {
+      await request('/api/release', { method: 'POST' });
+    }
+    assert.match((await reader.read()).value, /slow result/);
+    while (!(await reader.read()).done) {}
   });
   await t.test('API routes preserve specificity, verb dispatch and request bodies', async () => {
     assert.equal(await (await request('/api/hello')).text(), 'hi');

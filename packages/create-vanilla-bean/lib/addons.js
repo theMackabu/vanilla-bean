@@ -32,6 +32,7 @@ export function addonPackageJson({ selectedPackages, ts }) {
     devDependencies['@eslint/js'] = '^9.0.0';
     devDependencies.eslint = '^9.0.0';
     if (ts) devDependencies['typescript-eslint'] = '^8.0.0';
+    else devDependencies['eslint-plugin-react'] = '^7.37.0';
   }
 
   if (selectedPackages.has('prettier')) {

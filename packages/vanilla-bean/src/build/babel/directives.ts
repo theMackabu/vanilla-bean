@@ -28,12 +28,17 @@ export default function directives({ types: t }: any, opts: any = {}): any {
 
     const names: string[] = [];
     let hasDefault = false;
+    let cacheOption: any;
     for (const stmt of p.node.body) {
       if (t.isExportNamedDeclaration(stmt) && stmt.declaration) {
         const decl = stmt.declaration;
         if (t.isFunctionDeclaration(decl) && decl.id) names.push(decl.id.name);
         else if (t.isVariableDeclaration(decl))
-          for (const d of decl.declarations) if (t.isIdentifier(d.id)) names.push(d.id.name);
+          for (const d of decl.declarations) {
+            if (!t.isIdentifier(d.id)) continue;
+            if (d.id.name === "cache" && t.isBooleanLiteral(d.init)) cacheOption = d;
+            else names.push(d.id.name);
+          }
       } else if (t.isExportDefaultDeclaration(stmt)) {
         hasDefault = true;
       }
@@ -69,6 +74,7 @@ export default function directives({ types: t }: any, opts: any = {}): any {
       if (hasDefault) p.unshiftContainer("body", importFrom("__mark"));
     } else {
       const body: any[] = [];
+      if (cacheOption) body.push(t.exportNamedDeclaration(t.variableDeclaration("const", [cacheOption]), []));
       if (names.length) body.push(importFrom("__action"));
       if (hasDefault) body.push(importFrom("__mark"));
       for (const n of names) body.push(actionConst(n));

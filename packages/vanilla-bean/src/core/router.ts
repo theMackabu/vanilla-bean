@@ -615,3 +615,10 @@ export async function renderRouteToDocument(ctx: Ctx, path: string): Promise<{ c
   flushHead(ctx);
   return { cache: chain.cache };
 }
+
+export function disposeRender(ctx: Ctx): void {
+  dispose(ctx.pageOwner);
+  for (const layer of ctx.mounted) dispose(layer.owner);
+  ctx.mounted = [];
+  ctx.pageOwner = null;
+}

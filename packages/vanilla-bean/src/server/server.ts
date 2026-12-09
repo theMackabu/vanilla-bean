@@ -16,6 +16,7 @@ import { shimFromLinkedom, SNode } from "./fast-dom.ts";
 import {
   preloadAll,
   setStaticData,
+  disposeRender,
   renderRouteToDocument,
   matchRoute,
   hasAction,
@@ -91,18 +92,25 @@ async function renderHtml(key: string, status: number, request: Request): Promis
   try {
     rendered = await renderRouteToDocument(ctx, url.pathname);
   } catch (e) {
-    if (!isRedirect(e)) throw e;
+    if (!isRedirect(e)) {
+      disposeRender(ctx);
+      throw e;
+    }
   }
   const res = ctx.resHeaders;
   ctx.committed = true;
 
-  if (ctx.redirect) return { kind: "redirect", redirect: ctx.redirect, res };
+  if (ctx.redirect) {
+    disposeRender(ctx);
+    return { kind: "redirect", redirect: ctx.redirect, res };
+  }
   const cacheable = !!rendered?.cache && !ctx.dynamic;
 
   const slots = tagBoundaries(document as unknown as Document);
   if (!slots.length) {
     const html = "<!doctype html>\n" + document.documentElement.outerHTML;
     if (cacheable) cachePage(key, html, status);
+    disposeRender(ctx);
     return { kind: "html", html, res };
   }
 
@@ -125,6 +133,7 @@ async function renderHtml(key: string, status: number, request: Request): Promis
         if (settled && !!rendered?.cache && !ctx.dynamic && !ctx.redirect) cachePage(key, chunks.join(""), status);
       } finally {
         controller.close();
+        disposeRender(ctx);
       }
     },
   });
@@ -141,7 +150,10 @@ async function renderNavStart(request: Request): Promise<NavStart> {
   try {
     await renderRouteToDocument(ctx, url.pathname);
   } catch (e) {
-    if (!isRedirect(e)) throw e;
+    if (!isRedirect(e)) {
+      disposeRender(ctx);
+      throw e;
+    }
   }
   return { ctx, document, tracker, status: matchRoute(url.pathname) ? 200 : 404 };
 }
@@ -271,6 +283,7 @@ app.get("*", async ({ request }: any) => {
     const headers = withResHeaders({ "content-type": NAV_MIME, vary: "Accept" }, ctx.resHeaders);
     ctx.committed = true;
 
+    if (ctx.redirect || status !== 200) disposeRender(ctx);
     if (ctx.redirect) return new Response(JSON.stringify({ redirect: ctx.redirect.url }) + "\n", { headers });
     if (status !== 200) return new Response("{}\n", { status, headers });
 
@@ -278,9 +291,13 @@ app.get("*", async ({ request }: any) => {
     const stream = new ReadableStream({
       async start(c) {
         c.enqueue(enc.encode(JSON.stringify({ proceed: 1 }) + "\n"));
-        await settleCapped(tracker);
-        c.enqueue(enc.encode(JSON.stringify(extractNav(document)) + "\n"));
-        c.close();
+        try {
+          await settleCapped(tracker);
+          c.enqueue(enc.encode(JSON.stringify(extractNav(document)) + "\n"));
+          c.close();
+        } finally {
+          disposeRender(ctx);
+        }
       },
     });
     return new Response(stream, { headers });

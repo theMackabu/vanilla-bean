@@ -58,6 +58,7 @@ export {
   revalidate,
   matchRoute,
   renderRouteToDocument,
+  disposeRender,
   __static,
   setStaticData,
   preloadAll,

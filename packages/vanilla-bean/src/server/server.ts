@@ -210,13 +210,21 @@ async function encodeFor(
   store: EncodedStore,
   options?: { html?: boolean },
 ): Promise<[string | null, Buffer]> {
-  if (/\bbr\b/.test(accept)) {
+  const weights = new Map<string, number>();
+  for (const part of accept.toLowerCase().split(",")) {
+    const [coding, weight] = part.trim().split(/\s*;\s*q\s*=\s*/);
+    weights.set(coding, weight === undefined ? 1 : Number(weight));
+  }
+  const br = weights.get("br") ?? weights.get("*") ?? 0;
+  const gz = weights.get("gzip") ?? weights.get("*") ?? 0;
+  const identity = weights.get("identity") ?? 0;
+  if (br > 0 && br >= gz && br >= identity) {
     return [
       "br",
       await cachedCompression(store, "br", () => brotliCompress(raw, options?.html ? HTML_BROTLI_OPTIONS : undefined)),
     ];
   }
-  if (/\bgzip\b/.test(accept)) {
+  if (gz > 0 && gz >= identity) {
     return ["gzip", await cachedCompression(store, "gzip", () => gzip(raw))];
   }
   return [null, raw];
@@ -335,8 +343,6 @@ app.get("*", async ({ request }: any) => {
   if (hit) {
     const buf = (hit.buf ??= Buffer.from(hit.html));
     const ae = request.headers.get("accept-encoding") || "";
-    if (!COMPRESSIBLE.test(ae))
-      return new Response(buf as unknown as BodyInit, { status: hit.status, headers: RAW_HTML_HEADERS });
     const [encoding, body] = await encodeFor(ae, buf, hit, { html: true });
     const headers: Record<string, string> = { ...HTML_HEADERS, vary: "Accept-Encoding" };
     if (encoding) headers["content-encoding"] = encoding;

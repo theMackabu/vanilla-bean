@@ -127,7 +127,7 @@ const mtime = (p: string): number => {
   }
 };
 function newestMtime(dir: string): number {
-  let newest = 0;
+  let newest = mtime(dir);
   let entries: fs.Dirent[];
   try {
     entries = fs.readdirSync(dir, { withFileTypes: true });

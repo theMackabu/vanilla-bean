@@ -14,3 +14,15 @@ test('navigation preserves mounted layouts and Back restores the previous page',
   await page.goBack();
   await expect(page.getByRole('button', { name: 'count: 0' })).toBeVisible();
 });
+
+test('a server-rendered list hydrates, adds and removes keyed rows', async ({ page }) => {
+  await page.goto('/demo/list');
+  const rows = page.locator('main ul li');
+  await expect(rows).toHaveCount(3);
+  const beta = await rows.nth(1).elementHandle();
+  await page.getByRole('button', { name: 'add', exact: true }).click();
+  await expect(rows.last()).toContainText('item-4');
+  await page.getByRole('button', { name: 'remove first' }).click();
+  await expect(rows).toHaveCount(3);
+  expect(await rows.first().evaluate((el, original) => el === original, beta)).toBe(true);
+});

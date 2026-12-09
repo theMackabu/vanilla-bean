@@ -1,4 +1,4 @@
-import { effect, trackServer } from "./reactive.ts";
+import { createOwner, dispose, effect, onCleanup, runWithOwner, trackServer, type Owner } from "./reactive.ts";
 import { __formAction } from "./actions.ts";
 import type { Ctx } from "./ctx.ts";
 
@@ -284,68 +284,112 @@ export function For(props: Props): any;
 export function For(ctx: Ctx, props: Props): any;
 export function For(ctxOrProps: Ctx | Props, props: Props = EMPTY_PROPS): any {
   const ctx = ctxOrProps as Ctx;
-  const each = props.each as () => unknown[];
+  const each = props.each as unknown[] | (() => unknown[]);
   const render = props.children as (item: unknown, index: number) => Node;
   const keyOf = (props.key as (item: unknown, index: number) => unknown) || ((item: unknown) => item);
   const as = props.as as string | Component | undefined;
 
-  let map = new Map<unknown, Node>();
+  type Row = { item: unknown; index: number; start: Comment; end: Comment; owner: Owner };
+  let byKey = new Map<unknown, Row[]>();
+  onCleanup(ctx, () => {
+    for (const bucket of byKey.values()) for (const row of bucket) dispose(row.owner);
+  });
 
-  let box: any;
-  let start: Node | undefined;
-  if (as != null) {
-    const tag = typeof as === "string" ? as : "div";
-    box = claim(ctx, tag) || ctx.doc.createElement(tag);
-    if (typeof as !== "string") box.style.display = "contents";
-  } else if (ctx.hydrating && ctx.cursor && ctx.cursor.nodeType === 8) {
-    start = ctx.cursor;
-    ctx.cursor = ctx.cursor.nextSibling;
-    box = start.parentNode;
+  const tag = typeof as === "string" ? as : "div";
+  const box = as == null ? ctx.doc.createDocumentFragment() : claim(ctx, tag) ?? ctx.doc.createElement(tag);
+  if (as != null && typeof as !== "string") (box as HTMLElement).style.display = "contents";
+  const marker = (node: Node | null, name: string): node is Comment =>
+    node?.nodeType === 8 && (node as Comment).data === name;
+  let cursor = as == null ? ctx.cursor : box.firstChild;
+  const adopting = ctx.hydrating && marker(cursor, "for");
+  const start = adopting ? cursor! : ctx.doc.createComment("for");
+  if (adopting) {
+    cursor = start.nextSibling;
   } else {
-    box = ctx.doc.createDocumentFragment();
-    start = ctx.doc.createComment("for");
-    box.append(start, ctx.doc.createComment("/for"));
+    box.appendChild(start);
+    box.appendChild(ctx.doc.createComment("/for"));
   }
 
-  let firstRun = true;
-  let prevItems: unknown[] | null = null;
-  effect(ctx, () => {
-    const items = each() || [];
-
-    if (firstRun && ctx.hydrating) {
-      firstRun = false;
-      withCursor(ctx, as != null ? box.firstChild : start!.nextSibling, () => {
-        for (let i = 0; i < items.length; i++) map.set(keyOf(items[i], i), render(items[i], i));
-        if (as == null && ctx.cursor && ctx.cursor.nodeType === 8) ctx.cursor = ctx.cursor.nextSibling;
-      });
-      prevItems = items;
-      return;
+  const detachRow = (row: Row, target?: DocumentFragment) => {
+    if (!target) dispose(row.owner);
+    let next: Node | null;
+    for (let n: Node | null = row.start; n; n = next) {
+      next = n.nextSibling;
+      if (target) target.appendChild(n);
+      else n.parentNode!.removeChild(n);
+      if (n === row.end) break;
     }
-    if (!firstRun && items === prevItems) return;
-    firstRun = false;
-    prevItems = items;
+  };
 
-    const parent = start ? start.parentNode! : box;
-    const nextMap = new Map<unknown, Node>();
-    let prev: Node | undefined = start;
-
-    items.forEach((item, i) => {
+  let first = true;
+  effect(ctx, () => {
+    const items = (typeof each === "function" ? each() : each) ?? [];
+    const nextKeys = new Map<unknown, Row[]>();
+    const counts = new Map<unknown, number>();
+    let previous = start;
+    const parent = start.parentNode!;
+    for (let i = 0; i < items.length; i++) {
+      const item = items[i];
       const key = keyOf(item, i);
-      const node = map.get(key) || render(item, i);
-      nextMap.set(key, node);
-      const ref = prev ? prev.nextSibling : box.firstChild;
-      if (ref !== node) parent.insertBefore(node, ref);
-      prev = node;
-    });
-
-    for (const [key, node] of map) if (!nextMap.has(key)) (node as ChildNode).remove();
-    map = nextMap;
+      const count = counts.get(key) ?? 0;
+      counts.set(key, count + 1);
+      let row = byKey.get(key)?.[count];
+      if (row && (!Object.is(row.item, item) || (render.length > 1 && row.index !== i))) {
+        detachRow(row);
+        row = undefined;
+      }
+      if (!row) {
+        const owner = createOwner();
+        const draw = () => runWithOwner(ctx, owner, () => render(item, i));
+        if (first && adopting && marker(cursor, "row")) {
+          const begin = cursor;
+          withCursor(ctx, begin.nextSibling, () => {
+            appendChild(ctx, parent, draw());
+            cursor = ctx.cursor;
+          });
+          if (!marker(cursor, "/row")) throw new Error("Incomplete hydrated list row");
+          row = { item, index: i, start: begin, end: cursor, owner };
+          cursor = cursor.nextSibling;
+        } else {
+          const fragment = ctx.doc.createDocumentFragment();
+          const begin = ctx.doc.createComment("row");
+          const finish = ctx.doc.createComment("/row");
+          fragment.appendChild(begin);
+          buildFresh(ctx, () => appendChild(ctx, fragment, draw()));
+          fragment.appendChild(finish);
+          parent.insertBefore(fragment, previous.nextSibling);
+          row = { item, index: i, start: begin, end: finish, owner };
+        }
+      } else if (previous.nextSibling !== row.start) {
+        const fragment = ctx.doc.createDocumentFragment();
+        detachRow(row, fragment);
+        parent.insertBefore(fragment, previous.nextSibling);
+      }
+      previous = row.end;
+      const bucket = nextKeys.get(key);
+      if (bucket) bucket.push(row);
+      else nextKeys.set(key, [row]);
+    }
+    for (const [key, bucket] of byKey) {
+      for (const row of bucket.slice(counts.get(key) ?? 0)) detachRow(row);
+    }
+    if (first && adopting) {
+      // Drop surplus server rows when client data changed before hydration.
+      while (cursor && !marker(cursor, "/for")) {
+        const next: Node | null = cursor.nextSibling;
+        parent.removeChild(cursor);
+        cursor = next;
+      }
+      if (as == null) ctx.cursor = cursor?.nextSibling ?? null;
+    }
+    first = false;
+    byKey = nextKeys;
   });
 
   if (as == null) return box;
   const { each: _e, children: _c, key: _k, as: _a, ...rest } = props;
   if (typeof as === "string") {
-    applyProps(ctx, box, rest);
+    applyProps(ctx, box as HTMLElement, rest);
     return box;
   }
   return h(ctx, as, rest, box);

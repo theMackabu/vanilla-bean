@@ -27,6 +27,50 @@ test('a dynamic fragment updates after its nodes move into the document', () => 
   assert.equal(ctx.doc.body.textContent, '');
 });
 
+test('keyed rows preserve identity, update replacements, and release removed subscriptions', () => {
+  const ctx = context();
+  const items = makeSignal([{ id: 1, name: 'a' }, { id: 2, name: 'b' }]);
+  const owner = createOwner();
+  const closed = [];
+  const list = runWithOwner(ctx, owner, () => For(ctx, {
+    each: () => items(ctx), key: item => item.id,
+    children: item => {
+      onCleanup(ctx, () => closed.push(item.name));
+      return h(ctx, Fragment, null, h(ctx, 'b', null, item.name), ' ');
+    }
+  }));
+  ctx.doc.body.append(list);
+  const b = ctx.doc.body.querySelectorAll('b')[1];
+  items(ctx, [...items(ctx)].reverse());
+  flushSync();
+  assert.equal(ctx.doc.body.querySelector('b'), b);
+  items(ctx, [{ id: 2, name: 'changed' }]);
+  flushSync();
+  assert.equal(ctx.doc.body.textContent, 'changed ');
+  assert.deepEqual(closed.sort(), ['a', 'b']);
+  dispose(owner);
+  assert.equal(closed.at(-1), 'changed');
+});
+
+test('hydrating a list preserves its elements and the following sibling', () => {
+  const server = context();
+  const render = (ctx, values) => h(ctx, 'main', null,
+    () => For(ctx, { each: () => values(ctx), children: x => h(ctx, 'b', null, x) }),
+    () => h(ctx, 'footer', null, 'end'));
+  server.doc.body.append(render(server, makeSignal(['a', 'a', 'b'])));
+  const ctx = context();
+  ctx.doc.body.innerHTML = server.doc.body.innerHTML;
+  const first = ctx.doc.querySelector('b');
+  const footer = ctx.doc.querySelector('footer');
+  const values = makeSignal(['a', 'a', 'b']);
+  withCursor(ctx, ctx.doc.body.firstChild, () => render(ctx, values));
+  values(ctx, ['b', 'a']);
+  flushSync();
+  assert.equal(ctx.doc.querySelectorAll('b')[1], first);
+  assert.equal(ctx.doc.querySelector('footer'), footer);
+  assert.equal(ctx.doc.body.textContent, 'baend');
+});
+
 test('nested effects release their previous branch on rerun and disposal', () => {
   const ctx = context();
   const branch = makeSignal(true), number = makeSignal(1);

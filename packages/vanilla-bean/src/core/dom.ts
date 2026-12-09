@@ -251,7 +251,7 @@ function insertDynamic(ctx: Ctx, parent: Node, thunk: Thunk): void {
   }
 
   effect(ctx, () => {
-    let value = thunk();
+    let value = buildFresh(ctx, thunk);
     if (value && (value as any).__vbsignal) value = (value as any)(ctx);
     if (
       (typeof value === "string" || typeof value === "number") &&
@@ -262,10 +262,10 @@ function insertDynamic(ctx: Ctx, parent: Node, thunk: Thunk): void {
       return;
     }
     const frag = ctx.doc.createDocumentFragment();
-    appendChild(ctx, frag, value);
+    buildFresh(ctx, () => appendChild(ctx, frag, value));
     const next = [...frag.childNodes];
     for (const n of current) (n as ChildNode).remove();
-    parent.insertBefore(frag, anchor);
+    anchor.parentNode!.insertBefore(frag, anchor);
     current = next;
   });
 }

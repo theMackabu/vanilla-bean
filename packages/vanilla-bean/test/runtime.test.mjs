@@ -11,6 +11,22 @@ function context() {
   return makeCtx(document, Node);
 }
 
+test('a dynamic fragment updates after its nodes move into the document', () => {
+  const ctx = context();
+  const value = makeSignal(false);
+  const text = makeSignal('first');
+  const root = h(ctx, Fragment, null, __dyn(() => value(ctx) ? h(ctx, 'b', null, __dyn(() => text(ctx))) : null));
+  ctx.doc.body.append(root);
+  value(ctx, true);
+  flushSync();
+  text(ctx, 'updated');
+  flushSync();
+  assert.equal(ctx.doc.body.querySelector('b').textContent, 'updated');
+  value(ctx, false);
+  flushSync();
+  assert.equal(ctx.doc.body.textContent, '');
+});
+
 test('nested effects release their previous branch on rerun and disposal', () => {
   const ctx = context();
   const branch = makeSignal(true), number = makeSignal(1);

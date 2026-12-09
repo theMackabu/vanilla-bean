@@ -4,6 +4,8 @@ export async function fetchFrameworkVersion(registry = process.env.npm_config_re
   if (!res.ok) throw new Error(`registry returned ${res.status} ${res.statusText}`);
 
   const pkg = await res.json();
+  const latest = pkg?.['dist-tags']?.latest;
+  if (typeof latest === 'string' && Object.hasOwn(pkg.versions ?? {}, latest)) return latest;
   return latestVersion(Object.keys(pkg?.versions || {}));
 }
 

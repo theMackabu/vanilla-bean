@@ -342,8 +342,16 @@ async function fetch(request: Request, env: any): Promise<Response | undefined> 
     attachSocket(socket, route);
     return response;
   }
+  if (env?.upgrade?.(request, { data: route })) return;
   return new Response("WebSocket upgrade failed", { status: 400 });
 }
+
+type BunSocket = { data: SocketRoute };
+const websocket = {
+  open(ws: BunSocket) { ws.data.module.open?.(ws, ws.data.ctx); },
+  message(ws: BunSocket, data: unknown) { ws.data.module.message?.(ws, data, ws.data.ctx); },
+  close(ws: BunSocket) { ws.data.module.close?.(ws, ws.data.ctx); },
+};
 
 const runtimeTag = (() => {
   const g = globalThis as any;
@@ -354,4 +362,4 @@ const runtimeTag = (() => {
 })();
 
 console.log(brand("start", `http://localhost:${PORT}`).replace(/\n$/, "") + c.dim(`  (${runtimeTag})`));
-export default { fetch, port: PORT };
+export default { fetch, port: PORT, websocket };

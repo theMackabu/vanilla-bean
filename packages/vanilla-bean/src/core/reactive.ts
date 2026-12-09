@@ -170,6 +170,7 @@ export function effect(ctxOrFn: Ctx | (() => unknown), fn?: () => unknown): Effe
   if (!fn) throw new Error("[vanilla-bean] effect() requires a callback");
   const ctx = ctxOrFn;
   const parent = ctx.owner;
+  const boundary = ctx.boundary;
   const eff: Effect = {
     ctx,
     deps: new Set(),
@@ -188,10 +189,13 @@ export function effect(ctxOrFn: Ctx | (() => unknown), fn?: () => unknown): Effe
       ctx.listeners.push(eff);
       const prevOwner = ctx.owner;
       ctx.owner = eff;
-      const b = ctx.boundary;
+      const b = boundary;
       let result: unknown;
       try {
-        result = fn();
+        result = withBoundary(ctx, boundary ?? {}, fn);
+      } catch (error) {
+        if (!boundary?.fail || ctx.redirect) throw error;
+        boundary.fail(error);
       } finally {
         ctx.listeners.pop();
         ctx.owner = prevOwner;

@@ -1,4 +1,4 @@
-import { Head, signal } from "vanilla-bean";
+import { signal } from "vanilla-bean";
 import { Button } from "../../components/Button.jsx";
 
 function Counter() {

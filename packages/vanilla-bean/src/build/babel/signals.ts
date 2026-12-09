@@ -38,8 +38,13 @@ export default function signals({ types: t }: any): any {
     for (const v of binding.constantViolations) {
       if (v.isAssignmentExpression() && t.isIdentifier(v.node.left, { name })) {
         const op = v.node.operator;
-        const val = op === "=" ? v.node.right : t.binaryExpression(op.slice(0, -1), get(name), v.node.right);
-        v.replaceWith(set(name, val));
+        const right = v.node.right;
+        const operator = op.slice(0, -1);
+        const logical = ["&&", "||", "??"].includes(operator);
+        const value = op === "=" || logical ? right : t.binaryExpression(operator, get(name), right);
+        const tmp = v.scope.generateDeclaredUidIdentifier("value");
+        const write = t.sequenceExpression([t.assignmentExpression("=", tmp, value), set(name, tmp), tmp]);
+        v.replaceWith(logical ? t.logicalExpression(operator, get(name), write) : write);
       } else if (v.isUpdateExpression() && t.isIdentifier(v.node.argument, { name })) {
         v.replaceWith(
           set(name, t.binaryExpression(v.node.operator === "++" ? "+" : "-", get(name), t.numericLiteral(1))),

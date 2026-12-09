@@ -13,12 +13,7 @@ function normalizeFile(file: string): string {
 export function routePartsOfApiFile(file: string, strip: RegExp): Part[] {
   const normalized = normalizeFile(file);
   const srcApi = normalized.lastIndexOf("/src/api/");
-  const rel =
-    srcApi >= 0
-      ? normalized.slice(srcApi + "/src".length)
-      : normalized.startsWith("/src/api/")
-        ? normalized.replace(/^\/src/, "")
-        : normalized;
+  const rel = srcApi >= 0 ? normalized.slice(srcApi + "/src".length) : normalized;
 
   return rel
     .replace(strip, "")

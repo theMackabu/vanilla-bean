@@ -1,5 +1,5 @@
 import { Head, signal } from "vanilla-bean";
-import { Button } from "../../components/button";
+import { Button } from "../../components/Button.jsx";
 
 let nextId = 4;
 

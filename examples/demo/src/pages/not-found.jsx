@@ -1,6 +1,6 @@
 "use client";
 
-import { Button } from "../components/button";
+import { Button } from "../components/Button.jsx";
 import { navigate, useLocation, Head } from "vanilla-bean";
 
 export default () => (

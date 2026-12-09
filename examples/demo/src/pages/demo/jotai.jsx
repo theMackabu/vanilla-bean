@@ -1,6 +1,6 @@
 import { atom } from "jotai/vanilla";
 import { useAtom } from "vanilla-bean/jotai";
-import { Button } from "../../components/button";
+import { Button } from "../../components/Button.jsx";
 
 const countAtom = atom(0);
 

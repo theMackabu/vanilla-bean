@@ -1,5 +1,5 @@
 import { Head } from "vanilla-bean";
-import { Button } from "../components/button";
+import { Button } from "../components/Button.jsx";
 
 export default ({ error, reset }) => (
   <Fragment>

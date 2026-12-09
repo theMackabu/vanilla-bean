@@ -1,5 +1,5 @@
 import { Head, signal, For } from "vanilla-bean";
-import { Button } from "../../components/button";
+import { Button } from "../../components/Button.jsx";
 
 export default function WsDemo() {
   const log = signal([]);

@@ -1,4 +1,4 @@
-import { Button } from "../components/button";
+import { Button } from "../components/Button.jsx";
 import { Head, signal, navigate } from "vanilla-bean";
 
 export default function Home({ query }) {

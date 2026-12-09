@@ -144,7 +144,6 @@ export default function ctxPlugin({ types: t }: { types: any }, options: any = {
 
           type Info = { path: any; node: any; name?: string; componentish: boolean; exported: boolean; server: boolean };
           const fns = new Map<any, Info>();
-          const calledNames = new Set<string>();
           const hTags = new Set<string>();
           const actionNames = new Set<string>();
 
@@ -162,7 +161,6 @@ export default function ctxPlugin({ types: t }: { types: any }, options: any = {
           path.traverse({
             CallExpression(p: any) {
               const c = p.node.callee;
-              if (t.isIdentifier(c)) calledNames.add(c.name);
               if (t.isIdentifier(c, { name: "h" })) {
                 const tag = p.node.arguments[1];
                 if (t.isIdentifier(tag)) hTags.add(tag.name);
@@ -239,7 +237,6 @@ export default function ctxPlugin({ types: t }: { types: any }, options: any = {
             });
             callees.set(info, set);
           }
-          void calledNames;
 
           const inject = new Set<Info>();
           for (const info of fns.values()) {
@@ -384,7 +381,6 @@ export default function ctxPlugin({ types: t }: { types: any }, options: any = {
             if (!call.isCallExpression()) return false;
             const callee = call.node.callee;
             if (t.isIdentifier(callee) && HELPERS.has(callee.name)) return false;
-            if (t.isIdentifier(callee, { name: "h" }) && p.key === 1) return false;
             return inCtxScope(p);
           };
 

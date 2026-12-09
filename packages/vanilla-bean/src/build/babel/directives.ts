@@ -20,7 +20,6 @@ export default function directives({ types: t }: any, opts: any = {}): any {
     t.importDeclaration([t.importSpecifier(t.identifier(name), t.identifier(name))], t.stringLiteral("vanilla-bean"));
 
   function handleUseServer(p: any, state: any): void {
-    state.serverModule = true;
     const file = rel(state);
     const id = (name: string) => hashKey(`${file}:${name}`);
     const defaultKey = hashKey(`${file}:default`);

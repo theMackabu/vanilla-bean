@@ -108,7 +108,8 @@ function fileToPath(file: string): string {
 }
 
 export function matchRoute(pathname: string): { file: string; loader: Loader; params: Record<string, unknown> } | null {
-  if (pathname in routes) return { file: routeFile[pathname]!, loader: routes[pathname]!, params: {} };
+  pathname = pathname.replace(/\/+$/, "") || "/";
+  if (Object.hasOwn(routes, pathname)) return { file: routeFile[pathname]!, loader: routes[pathname]!, params: {} };
   let segs = pathname.split("/").filter(Boolean);
   try {
     segs = segs.map(decodeURIComponent);

@@ -1,4 +1,4 @@
-import { h, claim, collectAdopt, clearHead, flushHead, withCursor, type Component } from "./dom.ts";
+import { h, Fragment, claim, collectAdopt, clearHead, flushHead, withCursor, type Component } from "./dom.ts";
 import { ErrorBoundary } from "./suspense.ts";
 import { makeSignal, createOwner, runWithOwner, dispose, type Owner } from "./reactive.ts";
 import { isRedirect } from "./request.ts";
@@ -204,7 +204,7 @@ async function loadChain(path: string): Promise<Chain> {
 function buildPage(ctx: Ctx, chain: Chain, props: Loc, path: string, reset: () => void): Node {
   const { page, ErrorComp } = chain;
   const make = () => (page ? h(ctx, page, props) : ctx.doc.createTextNode(`404: no page for ${path}`));
-  if (!ErrorComp) return make() as Node;
+  if (!ErrorComp) return Fragment(ctx, { children: make });
   return h(ctx, ErrorBoundary, { fallback: (error: unknown) => h(ctx, ErrorComp, { error, reset }) }, make) as Node;
 }
 

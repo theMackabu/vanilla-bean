@@ -27,7 +27,6 @@ type Chain = {
   layouts: Component[];
   page: Component | null;
   ErrorComp: Component | null;
-  notFound: boolean;
   serverRoute: boolean;
   serverStart: number | null;
   cache: boolean;
@@ -194,7 +193,6 @@ async function loadChain(path: string): Promise<Chain> {
     layouts: layoutMods.map((mm) => mm.default),
     page: pageMod ? pageMod.default : null,
     ErrorComp: errMod ? errMod.default : null,
-    notFound: !known,
     serverRoute,
     serverStart: serverRoute ? serverStart : null,
     cache,

@@ -361,6 +361,7 @@ async function go(ctx: Ctx, href: string, mode: "push" | "replace" | "none"): Pr
     if (nav.redirect) return navigate(nav.redirect, { replace: true });
   }
 
+  const wasBooted = ctx.booted;
   const apply = () => {
     if (seq !== navSeq) return;
     const target = url.pathname + url.search + url.hash;
@@ -383,6 +384,12 @@ async function go(ctx: Ctx, href: string, mode: "push" | "replace" | "none"): Pr
   if (ctx.transitions && (document as any).startViewTransition) await (document as any).startViewTransition(apply).updateCallbackDone;
   else apply();
 
+  if (!nav && wasBooted && seq === navSeq && ctx.doc.querySelector('island[data-mode="server"]:empty')) {
+    nav = await fetchNav(url).catch(() => "fail" as const);
+    if (seq !== navSeq) return;
+    if (nav === "fail") return void location.assign(url);
+    if (nav.redirect) return navigate(nav.redirect, { replace: true });
+  }
   if (nav && nav.content)
     nav.content
       .then((c) => {

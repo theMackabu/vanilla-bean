@@ -374,7 +374,7 @@ export default function ctxPlugin({ types: t }: { types: any }, options: any = {
             }
             return false;
           };
-          const HELPERS = new Set(["__use", "__call", "h", "__mark"]);
+          const HELPERS = new Set(["__use", "__call", "h", "__mark", "__prop", "__read"]);
           const isWrapArg = (p: any): boolean => {
             if (p.listKey !== "arguments") return false;
             const call = p.parentPath;

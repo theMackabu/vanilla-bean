@@ -12,6 +12,9 @@ export default function thunkPlugin({ types: t }: any): any {
   const wrap = (node: any) => t.arrowFunctionExpression([], node);
   const lazy = (node: any) => t.jsxExpressionContainer(t.arrowFunctionExpression([], node));
   const dyn = (node: any) => t.callExpression(t.identifier("__dyn"), [wrap(node)]);
+  const prop = (node: any) => t.callExpression(t.identifier("__prop"), [wrap(node)]);
+  const isComponentTag = (name: any): boolean =>
+    t.isJSXMemberExpression(name) || (t.isJSXIdentifier(name) && /^[A-Z]/.test(name.name));
 
   const LAZY_CHILDREN = new Set(["Suspense", "ErrorBoundary"]);
 
@@ -53,7 +56,8 @@ export default function thunkPlugin({ types: t }: any): any {
           const name = parent.name && parent.name.name;
           if (typeof name === "string" && /^on[A-Z]/.test(name)) return;
           if (isStatic(expr)) return;
-          path.node.expression = wrap(expr);
+          const tag = path.parentPath.parent.name;
+          path.node.expression = isComponentTag(tag) ? prop(expr) : wrap(expr);
           return;
         }
 

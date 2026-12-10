@@ -125,6 +125,18 @@ const doubled = derived(() => count * 2);
 effect(() => console.log(doubled())); // logs whenever `count` changes
 ```
 
+Props work the same way. Whatever you pass to a component reads like a plain value inside it, and keeps updating wherever it lands in the markup:
+
+```jsx
+function Badge({ label, tone }) {
+  return <b class={"badge " + tone}>{label}</b>; // both follow the caller's signals
+}
+
+<Badge label={count} tone={count > 9 ? "hot" : "cold"} />;
+```
+
+Reading a prop outside JSX (`if (tone === "hot")`) gives its value at that moment.
+
 ## Routing
 
 File-based, under `src/pages/`:

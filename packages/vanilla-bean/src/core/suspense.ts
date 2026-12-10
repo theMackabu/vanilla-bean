@@ -1,5 +1,5 @@
 import { makeSignal, effect, withBoundary, isTransitioning, type Boundary } from "./reactive.ts";
-import { claim, withCursor, buildFresh, type Props } from "./dom.ts";
+import { claim, withCursor, buildFresh, __read, type Props } from "./dom.ts";
 import { isRedirect } from "./request.ts";
 import type { Ctx } from "./ctx.ts";
 
@@ -36,7 +36,7 @@ export function Suspense(ctxOrProps: Ctx | Props, props: Props = {}): HTMLElemen
       first = false;
       if (!show && hydrated) return;
     }
-    const nodes = show ? buildFresh(ctx, () => toNodes(ctx, call(props.fallback, { loading, error: err }))) : content;
+    const nodes = show ? buildFresh(ctx, () => toNodes(ctx, call(__read(props.fallback), { loading, error: err }))) : content;
     container.replaceChildren(...nodes);
   });
   return container;
@@ -59,7 +59,7 @@ export function ErrorBoundary(ctxOrProps: Ctx | Props, props: Props = {}): HTMLE
       first = false;
       if (!err && hydrated) return;
     }
-    const nodes = err ? buildFresh(ctx, () => toNodes(ctx, call(props.fallback, err))) : content;
+    const nodes = err ? buildFresh(ctx, () => toNodes(ctx, call(__read(props.fallback), err))) : content;
     container.replaceChildren(...nodes);
   });
   return container;

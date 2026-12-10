@@ -22,6 +22,15 @@ const SVG_NS = "http://www.w3.org/2000/svg";
 const isEventProp = (key: string): boolean => /^on[A-Z]/.test(key);
 export const __dyn = (fn: Thunk): Thunk => ((fn.dyn = true), fn);
 
+// Marks a getter the compiler wrapped around a component prop expression, so
+// reading the prop can tell it apart from a function the caller passed.
+export const __prop = (fn: Thunk & { prop?: boolean }): Thunk => ((fn.prop = true), fn);
+
+export const __read = (value: any): any => {
+  while (typeof value === "function" && value.prop) value = value();
+  return value;
+};
+
 export const __use = (ctx: Ctx, comp: any): any =>
   comp && comp.__vbctx ? (...args: unknown[]) => comp(ctx, ...(args as [Props])) : comp;
 
@@ -302,8 +311,8 @@ export function For(ctxOrProps: Ctx | Props, props: Props = EMPTY_PROPS): any {
   const ctx = ctxOrProps as Ctx;
   const each = props.each as unknown[] | (() => unknown[]);
   const render = props.children as (item: unknown, index: number) => Node;
-  const keyOf = (props.key as (item: unknown, index: number) => unknown) || ((item: unknown) => item);
-  const as = props.as as string | Component | undefined;
+  const keyOf = (__read(props.key) as (item: unknown, index: number) => unknown) || ((item: unknown) => item);
+  const as = __read(props.as) as string | Component | undefined;
 
   type Row = { item: unknown; index: number; start: Comment; end: Comment; owner: Owner };
   let byKey = new Map<unknown, Row[]>();

@@ -1,6 +1,6 @@
 export default function autoJsxRuntime({ types: t }: any, options: any = {}): any {
   const source = options.source || 'vanilla-bean';
-  const NAMES = ['h', 'Fragment', 'For', '__static', '__mark', '__dyn'];
+  const NAMES = ['h', 'Fragment', 'For', '__static', '__mark', '__dyn', '__prop', '__read'];
 
   return {
     name: 'auto-jsx-runtime',

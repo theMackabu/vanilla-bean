@@ -45,7 +45,7 @@ export type { Child, Children, Props } from './core/dom.ts';
 export { makeCtx } from './core/ctx.ts';
 export { Suspense, ErrorBoundary } from './core/suspense.ts';
 export { __action, __register, runAction, hasAction } from './core/actions.ts';
-export { h, Fragment, Head, For, __mark, __dyn, __use, __call } from './core/dom.ts';
+export { h, Fragment, Head, For, __mark, __dyn, __prop, __read, __use, __call } from './core/dom.ts';
 export { signal, makeSignal, effect, trackAsync, settle, untrackAsync } from './core/reactive.ts';
 export { redirect } from './core/request.ts';
 export { getResponseHeaders, getRedirect, isRedirect } from './core/request.ts';

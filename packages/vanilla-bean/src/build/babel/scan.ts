@@ -3,6 +3,7 @@ import { transformSync } from "@babel/core";
 import jsxTransformPkg from "@babel/plugin-transform-react-jsx";
 import tsTransformPkg from "@babel/plugin-transform-typescript";
 import signals from "./signals.ts";
+import props from "./props.ts";
 import jsxMap from "./jsx-map.ts";
 import thunkPlugin from "./jsx-thunk.ts";
 import className from "./class-name.ts";
@@ -35,6 +36,7 @@ export function compilerPlugins(absFile: string, mode: string, scan = false): an
   const browser = mode === "b";
   const plugins: any[] = [
     signals,
+    props,
     jsxMap,
     thunkPlugin,
     className,

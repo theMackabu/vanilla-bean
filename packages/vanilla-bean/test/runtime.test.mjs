@@ -107,3 +107,26 @@ test('overlapping transitions stay pending until the last operation settles', as
   assert.throws(() => startTransition(ctx, () => { throw new Error('interrupted'); }));
   assert.equal(isTransitioning(ctx), false);
 });
+
+test('svg children are created in the svg namespace, including ones rendered later', () => {
+  const ctx = context();
+  const SVG = 'http://www.w3.org/2000/svg';
+  const show = makeSignal(false);
+  const svg = h(ctx, 'div', null,
+    () => h(ctx, 'svg', { viewBox: '0 0 10 10', class: 'chart' },
+      () => h(ctx, 'linearGradient', { id: 'fade' }),
+      __dyn(() => show(ctx) ? h(ctx, 'circle', { r: 2 }) : null),
+      () => h(ctx, 'foreignObject', null, () => h(ctx, 'p', null, 'label'))),
+    () => h(ctx, 'span', null, 'after')).firstChild;
+  ctx.doc.body.append(svg.parentNode);
+  show(ctx, true);
+  flushSync();
+  assert.equal(svg.namespaceURI, SVG);
+  assert.equal(svg.getAttribute('viewBox'), '0 0 10 10');
+  assert.equal(svg.getAttribute('class'), 'chart');
+  assert.equal(svg.querySelector('linearGradient').namespaceURI, SVG);
+  assert.equal(svg.querySelector('circle').namespaceURI, SVG);
+  assert.equal(svg.querySelector('circle').getAttribute('r'), '2');
+  assert.notEqual(svg.querySelector('p').namespaceURI, SVG);
+  assert.notEqual(ctx.doc.body.querySelector('span').namespaceURI, SVG);
+});

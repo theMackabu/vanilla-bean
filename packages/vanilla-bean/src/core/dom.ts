@@ -17,6 +17,8 @@ const EMPTY_PROPS: Props = {};
 
 type Thunk = { (): unknown; dyn?: boolean };
 
+const SVG_NS = "http://www.w3.org/2000/svg";
+
 const isEventProp = (key: string): boolean => /^on[A-Z]/.test(key);
 export const __dyn = (fn: Thunk): Thunk => ((fn.dyn = true), fn);
 
@@ -45,7 +47,7 @@ export function claim(ctx: Ctx, tag: string): Element | null {
 
 function adoptEl(ctx: Ctx, tag: string): Element | null {
   const n = ctx.cursor;
-  if (n && n.nodeType === 1 && (n as Element).tagName.toLowerCase() === tag) {
+  if (n && n.nodeType === 1 && (n as Element).tagName.toLowerCase() === tag.toLowerCase()) {
     ctx.cursor = n.nextSibling;
     return n as Element;
   }
@@ -78,6 +80,16 @@ function islandWrapper(ctx: Ctx, mode: string, key?: string): HTMLElement {
   if (key) d.setAttribute("data-key", key);
   d.style.display = "contents";
   return d;
+}
+
+function withNs<T>(ctx: Ctx, ns: string | null, fn: () => T): T {
+  const saved = ctx.ns;
+  ctx.ns = ns;
+  try {
+    return fn();
+  } finally {
+    ctx.ns = saved;
+  }
 }
 
 export function buildFresh<T>(ctx: Ctx, fn: () => T): T {
@@ -154,7 +166,8 @@ export function h(ctx: Ctx, tag: string | Component, props: Props | null, ...chi
   }
 
   const found = ctx.cursor ? adoptEl(ctx, tag) : null;
-  const el = (found as HTMLElement) || ctx.doc.createElement(tag);
+  const ns = tag === "svg" ? SVG_NS : ctx.ns;
+  const el = (found as HTMLElement) || (ns ? (ctx.doc.createElementNS(ns, tag) as HTMLElement) : ctx.doc.createElement(tag));
   const parentNext = ctx.cursor;
 
   if (props) {
@@ -173,18 +186,20 @@ export function h(ctx: Ctx, tag: string | Component, props: Props | null, ...chi
   }
 
   ctx.cursor = found ? el.firstChild : null;
-  appendChild(ctx, el, children);
+  withNs(ctx, tag === "foreignObject" ? null : ns, () => appendChild(ctx, el, children));
   ctx.cursor = parentNext;
   return el;
 }
 
 function setProp(el: any, key: string, value: any): void {
   if (key === "children" || key === "key") return;
-  if (key === "class" || key === "className") {
+  const svg = el.namespaceURI === SVG_NS;
+  if (svg && key === "className") key = "class";
+  if (!svg && (key === "class" || key === "className")) {
     el.className = value == null ? "" : value;
   } else if (key === "style" && value && typeof value === "object") {
     Object.assign(el.style, value);
-  } else if (key in el) {
+  } else if (!svg && key in el) {
     try {
       el[key] = value;
     } catch {
@@ -250,7 +265,8 @@ function insertDynamic(ctx: Ctx, parent: Node, thunk: Thunk): void {
     parent.appendChild(anchor);
   }
 
-  effect(ctx, () => {
+  const ns = ctx.ns;
+  effect(ctx, () => withNs(ctx, ns, () => {
     let value = buildFresh(ctx, thunk);
     if (value && (value as any).__vbsignal) value = (value as any)(ctx);
     if (
@@ -267,7 +283,7 @@ function insertDynamic(ctx: Ctx, parent: Node, thunk: Thunk): void {
     for (const n of current) (n as ChildNode).remove();
     anchor.parentNode!.insertBefore(frag, anchor);
     current = next;
-  });
+  }));
 }
 
 function applyProps(ctx: Ctx, el: HTMLElement, props: Props): void {
@@ -322,7 +338,8 @@ export function For(ctxOrProps: Ctx | Props, props: Props = EMPTY_PROPS): any {
   };
 
   let first = true;
-  effect(ctx, () => {
+  const ns = ctx.ns;
+  effect(ctx, () => withNs(ctx, ns, () => {
     const items = (typeof each === "function" ? each() : each) ?? [];
     const nextKeys = new Map<unknown, Row[]>();
     const counts = new Map<unknown, number>();
@@ -384,7 +401,7 @@ export function For(ctxOrProps: Ctx | Props, props: Props = EMPTY_PROPS): any {
     }
     first = false;
     byKey = nextKeys;
-  });
+  }));
 
   if (as == null) return box;
   const { each: _e, children: _c, key: _k, as: _a, ...rest } = props;

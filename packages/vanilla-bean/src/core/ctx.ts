@@ -18,6 +18,7 @@ export type Ctx = {
   Node: any;
   cursor: Node | null;
   hydrating: boolean;
+  ns: string | null;
   adoptMap: Map<string, Element>;
   pendingHead: Element[];
   layoutHead: Element[];
@@ -53,6 +54,7 @@ export function makeCtx(
     Node,
     cursor: null,
     hydrating: false,
+    ns: null,
     adoptMap: new Map(),
     pendingHead: [],
     layoutHead: [],

@@ -304,6 +304,9 @@ export class SDocument extends SNode {
   createElement(tag: string): SElement {
     return new SElement(tag);
   }
+  createElementNS(_ns: string, tag: string): SElement {
+    return new SElement(tag);
+  }
   createTextNode(data: string): SText {
     return new SText(String(data));
   }

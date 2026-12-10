@@ -1,0 +1,27 @@
+@import "tailwindcss";
+
+/* Theme tokens only; every style in the app is a Tailwind utility in the markup. */
+@theme {
+  --font-serif: "Iowan Old Style", "Palatino Linotype", Palatino, ui-serif, Georgia, serif;
+
+  --color-paper: light-dark(#f7f5f0, #151311);
+  --color-raised: light-dark(#fffefb, #1c1a17);
+  --color-wash: light-dark(#eeebe3, #24211d);
+  --color-rule: light-dark(#dcd7cd, #35312b);
+  --color-ink: light-dark(#1c1917, #ece8e1);
+  --color-soft: light-dark(#6b645c, #a29a8f);
+  /* Chart ink: one hue for magnitude, stepped separately for each surface. */
+  --color-chart: light-dark(#257de0, #338ced);
+}
+
+@layer base {
+  html {
+    @apply bg-paper text-ink antialiased scheme-light-dark;
+  }
+
+  /* Thin scrollbars in the theme's own greys, on the page and on every scroller. */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: --alpha(var(--color-soft) / 45%) transparent;
+  }
+}

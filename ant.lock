@@ -16,6 +16,26 @@
     ]
   },
   "workspaces": {
+    "examples/dashboard": {
+      "name": "dashboard",
+      "version": "0.0.0",
+      "specs": {
+        "dependencies": {
+          "cnfast": "^0.0.8"
+        },
+        "devDependencies": {
+          "@tailwindcss/vite": "^4.3.1",
+          "tailwindcss": "^4.3.1",
+          "vanilla-bean": "workspace:*"
+        }
+      },
+      "dependencies": {
+        "@tailwindcss/vite": "4.3.5",
+        "cnfast": "0.0.8",
+        "tailwindcss": "4.3.5",
+        "vanilla-bean": "link:packages/vanilla-bean"
+      }
+    },
     "examples/demo": {
       "name": "demo",
       "version": "0.0.0",

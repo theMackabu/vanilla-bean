@@ -17,14 +17,28 @@ export function nodeToRequest(req: IncomingMessage, url: URL): Request {
 }
 
 export async function sendResponse(res: ServerResponse, web: Response): Promise<void> {
+  if (res.destroyed || res.writableEnded) {
+    await web.body?.cancel().catch(() => {});
+    return;
+  }
+  
   res.statusCode = web.status;
   web.headers.forEach((value, key) => {
     if (key !== "set-cookie") res.setHeader(key, value);
   });
+  
   const cookies = web.headers.getSetCookie();
   if (cookies.length) res.setHeader("set-cookie", cookies);
-  if (web.body) await pipeline(Readable.from(web.body as any), res);
-  else res.end();
+  if (!web.body) {
+    res.end();
+    return;
+  }
+  
+  try {
+    await pipeline(Readable.from(web.body as any), res);
+  } catch (e: any) {
+    if (e?.code !== "ERR_STREAM_UNABLE_TO_PIPE" && e?.code !== "ERR_STREAM_PREMATURE_CLOSE") throw e;
+  }
 }
 
 export function serveSockets(server: Server, resolve: (req: Request) => Promise<SocketRoute | null>, apiOnly = false): void {
